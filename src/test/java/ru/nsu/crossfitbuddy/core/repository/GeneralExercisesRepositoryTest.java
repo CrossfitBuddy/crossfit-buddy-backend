@@ -4,8 +4,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.jdbc.AutoConfigureTestDatabase;
-import org.springframework.boot.test.autoconfigure.orm.jpa.DataJpaTest;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
 import ru.nsu.crossfitbuddy.core.entity.Exercise;
@@ -17,8 +15,6 @@ import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-@DataJpaTest
-@AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 class GeneralExercisesRepositoryTest extends AbstractRepositoryTest {
 
     @Autowired
@@ -91,7 +87,7 @@ class GeneralExercisesRepositoryTest extends AbstractRepositoryTest {
         List<Exercise> result = exerciseRepository.findAll(spec);
 
         assertThat(result).hasSize(1);
-        assertThat(result.get(0).getName()).isEqualTo("Приседания со штангой");
+        assertThat(result.getFirst().getName()).isEqualTo("Приседания со штангой");
     }
 
     @Test
@@ -103,7 +99,7 @@ class GeneralExercisesRepositoryTest extends AbstractRepositoryTest {
         List<Exercise> result = exerciseRepository.findAll(spec);
 
         assertThat(result).hasSize(1);
-        assertThat(result.get(0).getName()).isEqualTo("Берпи");
+        assertThat(result.getFirst().getName()).isEqualTo("Берпи");
     }
 
     @Test
@@ -117,7 +113,7 @@ class GeneralExercisesRepositoryTest extends AbstractRepositoryTest {
         List<Exercise> result = exerciseRepository.findAll(spec);
 
         assertThat(result).hasSize(1);
-        assertThat(result.get(0).getName()).isEqualTo("Армейский жим");
+        assertThat(result.getFirst().getName()).isEqualTo("Армейский жим");
     }
 
     @Test
@@ -134,6 +130,6 @@ class GeneralExercisesRepositoryTest extends AbstractRepositoryTest {
         List<Exercise> result = exerciseRepository.findAll(spec, Sort.by(Sort.Direction.ASC, "name"));
 
         assertThat(result).hasSize(1);
-        assertThat(result.get(0).getName()).isEqualTo("Армейский жим");
+        assertThat(result.getFirst().getName()).isEqualTo("Армейский жим");
     }
 }

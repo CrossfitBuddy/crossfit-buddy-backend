@@ -3,18 +3,13 @@ package ru.nsu.crossfitbuddy.integration;
 import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
-import ru.nsu.crossfitbuddy.core.repository.AbstractRepositoryTest;
 
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-@SpringBootTest(properties = {
-    "app.jwt.secret=MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY="
-})
-class FlywaySchemaIntegrationTest extends AbstractRepositoryTest {
+class FlywaySchemaIntegrationTest extends AbstractIntegrationTest {
 
     @Autowired
     JdbcTemplate database;

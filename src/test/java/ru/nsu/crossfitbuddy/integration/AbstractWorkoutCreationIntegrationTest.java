@@ -14,18 +14,12 @@ import org.junit.jupiter.api.parallel.Execution;
 import org.junit.jupiter.api.parallel.ExecutionMode;
 import org.junit.jupiter.api.parallel.Isolated;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
-import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.annotation.DirtiesContext;
-import org.springframework.test.context.DynamicPropertyRegistry;
-import org.springframework.test.context.DynamicPropertySource;
-import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
-import org.testcontainers.containers.PostgreSQLContainer;
 import ru.nsu.crossfitbuddy.core.controller.Paths;
 import ru.nsu.crossfitbuddy.core.dto.workout.WorkoutResponse;
 import ru.nsu.crossfitbuddy.core.entity.ComplexFormatType;
@@ -39,29 +33,15 @@ import java.time.OffsetDateTime;
 import java.util.Comparator;
 import java.util.List;
 import java.util.UUID;
+import java.util.stream.Stream;
 
-@SpringBootTest(properties = "app.jwt.secret=MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=")
-@AutoConfigureMockMvc
 @Isolated
 @Execution(ExecutionMode.SAME_THREAD)
 @DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
-abstract class AbstractWorkoutCreationIntegrationTest {
-    private static final PostgreSQLContainer<?> POSTGRES = new PostgreSQLContainer<>("postgres:17");
-
-    static {
-        POSTGRES.start();
-    }
-
-    @DynamicPropertySource
-    static void databaseProperties(DynamicPropertyRegistry registry) {
-        registry.add("spring.datasource.url", POSTGRES::getJdbcUrl);
-        registry.add("spring.datasource.username", POSTGRES::getUsername);
-        registry.add("spring.datasource.password", POSTGRES::getPassword);
-    }
+abstract class AbstractWorkoutCreationIntegrationTest extends AbstractIntegrationTest {
 
     protected static final String ENDPOINT = "/api" + Paths.WORKOUTS;
 
-    @Autowired MockMvc mvc;
     @Autowired ObjectMapper json;
     @Autowired JdbcTemplate database;
     @Autowired UserAccountRepository accounts;
@@ -144,8 +124,7 @@ abstract class AbstractWorkoutCreationIntegrationTest {
     }
 
     protected List<Long> counts() {
-        return List.of("workout", "complex", "complex_round", "round_exercise", "workout_participant", "complex_result")
-            .stream()
+        return Stream.of("workout", "complex", "complex_round", "round_exercise", "workout_participant", "complex_result")
             .map(table -> database.queryForObject("select count(*) from " + table, Long.class))
             .toList();
     }

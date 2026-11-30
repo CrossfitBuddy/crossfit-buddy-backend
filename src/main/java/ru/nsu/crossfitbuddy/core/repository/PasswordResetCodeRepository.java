@@ -8,4 +8,6 @@ import java.util.UUID;
 
 public interface PasswordResetCodeRepository extends JpaRepository<PasswordResetCode, UUID> {
     Optional<PasswordResetCode> findByUserAccountId(UUID userId);
+
+    int countByUserAccountId(UUID userId);
 }

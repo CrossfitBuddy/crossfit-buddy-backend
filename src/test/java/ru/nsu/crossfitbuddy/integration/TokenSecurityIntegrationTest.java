@@ -2,17 +2,16 @@ package ru.nsu.crossfitbuddy.integration;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.PersistenceContext;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
-import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
-import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -22,7 +21,6 @@ import ru.nsu.crossfitbuddy.auth.security.annotation.TrainerAuthority;
 import ru.nsu.crossfitbuddy.core.controller.Paths;
 import ru.nsu.crossfitbuddy.core.entity.JwtProperties;
 import ru.nsu.crossfitbuddy.core.entity.UserRole;
-import ru.nsu.crossfitbuddy.core.repository.AbstractRepositoryTest;
 import ru.nsu.crossfitbuddy.core.repository.UserAccountRepository;
 import ru.nsu.crossfitbuddy.core.service.JwtService;
 
@@ -42,10 +40,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-@SpringBootTest(properties = "app.jwt.secret=MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=")
-@AutoConfigureMockMvc
 @Import(TokenSecurityIntegrationTest.RoleEndpoints.class)
-class TokenSecurityIntegrationTest extends AbstractRepositoryTest {
+class TokenSecurityIntegrationTest extends AbstractIntegrationTest {
     private static final String PASSWORD = "StrongPassword12345";
 
     private static final String AUTH_LOGIN_PATH = Paths.AUTH + Paths.AUTH_LOGIN;
@@ -60,13 +56,13 @@ class TokenSecurityIntegrationTest extends AbstractRepositoryTest {
     private String secret;
 
     @Autowired
-    MockMvc mvc;
-
-    @Autowired
     ObjectMapper json;
 
     @Autowired
     JdbcTemplate database;
+
+    @PersistenceContext
+    EntityManager em;
 
     @Autowired
     UserAccountRepository userAccountRepository;
@@ -192,24 +188,42 @@ class TokenSecurityIntegrationTest extends AbstractRepositoryTest {
     void checksAccountStateAndRoleMembershipOnEveryRequest() throws Exception {
         UUID id = createTestAccount(generateUniqueEmail(), true, UserRole.ATHLETE);
         String token = jwtService.issue(
-            userAccountRepository.findById(id).orElseThrow(),
-            UserRole.ATHLETE
+                userAccountRepository.findById(id).orElseThrow(),
+                UserRole.ATHLETE
         ).value();
 
-        database.update("update user_account set enabled = false where id = ?", id);
+        var account = userAccountRepository.findById(id).orElseThrow();
+        account.setEnabled(false);
+        userAccountRepository.saveAndFlush(account);
         protectedRequest(token).andExpect(status().isUnauthorized());
 
-        database.update("update user_account set enabled = true, deleted = true where id = ?", id);
+        account = userAccountRepository.findById(id).orElseThrow();
+        account.setEnabled(true);
+        account.setDeleted(true);
+        userAccountRepository.saveAndFlush(account);
         protectedRequest(token).andExpect(status().isUnauthorized());
 
-        database.update("update user_account set deleted = false, token_version = 1 where id = ?", id);
+        account = userAccountRepository.findById(id).orElseThrow();
+        account.setDeleted(false);
+        account.setTokenVersion(1);
+        userAccountRepository.saveAndFlush(account);
         protectedRequest(token).andExpect(status().isUnauthorized());
 
-        database.update("update user_account set token_version = 0 where id = ?", id);
-        database.update("delete from user_roles where user_id = ?", id);
+        account = userAccountRepository.findById(id).orElseThrow();
+        account.setTokenVersion(0);
+        userAccountRepository.saveAndFlush(account);
+
+        em.createNativeQuery("delete from user_roles where user_id = :userId")
+                .setParameter("userId", id)
+                .executeUpdate();
+        em.flush();
+        em.clear();
+
         protectedRequest(token).andExpect(status().isUnauthorized());
 
-        database.update("delete from user_account where id = ?", id);
+        userAccountRepository.deleteById(id);
+        em.flush();
+        em.clear();
         protectedRequest(token).andExpect(status().isUnauthorized());
     }
 

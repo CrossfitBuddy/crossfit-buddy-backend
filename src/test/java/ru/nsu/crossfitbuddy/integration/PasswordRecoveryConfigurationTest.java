@@ -2,9 +2,7 @@ package ru.nsu.crossfitbuddy.integration;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.junit.Assert.assertEquals;
-import static org.mockito.ArgumentMatchers.anyString;
-import static org.mockito.ArgumentMatchers.eq;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.Mockito.doAnswer;
 
 import java.util.UUID;
@@ -17,14 +15,12 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
-
 import ru.nsu.crossfitbuddy.core.dto.request.PasswordResetConfirmation;
 import ru.nsu.crossfitbuddy.core.entity.UserAccount;
 import ru.nsu.crossfitbuddy.core.exception.ApiException;
-import ru.nsu.crossfitbuddy.core.mail.mailTemplates.RawMailTemplate;
 import ru.nsu.crossfitbuddy.core.mail.mailTemplates.PasswordRecoveryMailTemlates;
 import ru.nsu.crossfitbuddy.core.mail.service.MailService;
-import ru.nsu.crossfitbuddy.core.repository.AbstractRepositoryTest;
+import ru.nsu.crossfitbuddy.core.repository.PasswordResetCodeRepository;
 import ru.nsu.crossfitbuddy.core.repository.UserAccountRepository;
 import ru.nsu.crossfitbuddy.core.service.PasswordRecoveryService;
 
@@ -33,12 +29,16 @@ import ru.nsu.crossfitbuddy.core.service.PasswordRecoveryService;
         "app.password-recovery.code-ttl=20m",
         "app.password-recovery.max-attempts=6"
 })
-class PasswordRecoveryConfigurationTest extends AbstractRepositoryTest {
+class PasswordRecoveryConfigurationTest extends AbstractIntegrationTest {
+
     @Autowired
     PasswordRecoveryService service;
 
     @Autowired
     UserAccountRepository accounts;
+
+    @Autowired
+    PasswordResetCodeRepository resetCodes;
 
     @Autowired
     JdbcTemplate database;
@@ -49,11 +49,14 @@ class PasswordRecoveryConfigurationTest extends AbstractRepositoryTest {
     @Test
     void usesConfiguredTtlAndAttemptLimit() throws Exception {
         String email = UUID.randomUUID() + "@example.com";
-        var account = accounts.save(UserAccount.builder()
+        var account = accounts.saveAndFlush(UserAccount.builder()
                 .email(email)
                 .passwordHash("old-hash")
                 .enabled(true)
                 .build());
+
+        assertThat(account.getId()).isNotNull();
+
         PasswordRecoveryMailTemlates[] delivered = new PasswordRecoveryMailTemlates[1];
 
         ArgumentCaptor<PasswordRecoveryMailTemlates> mailTemplateCaptor = ArgumentCaptor
@@ -67,9 +70,13 @@ class PasswordRecoveryConfigurationTest extends AbstractRepositoryTest {
 
         assertEquals(email, mailTemplateCaptor.getValue().getToAddress());
 
+        int codeCount = resetCodes.countByUserAccountId(account.getId());
+        assertThat(codeCount).isGreaterThan(0);
+
         assertThat(database.queryForObject(
                 "select extract(epoch from expires_at-created_at)::int from password_reset_code where user_id=?",
                 Integer.class, account.getId())).isEqualTo(1200);
+
         var matcher = Pattern.compile("[0-9]{6}")
                 .matcher(Jsoup.parse(delivered[0].getBody()).text());
         assertThat(matcher.find()).isTrue();
