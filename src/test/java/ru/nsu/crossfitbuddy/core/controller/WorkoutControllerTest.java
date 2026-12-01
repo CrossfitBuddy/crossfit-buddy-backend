@@ -23,6 +23,7 @@ import ru.nsu.crossfitbuddy.core.exception.ApiException;
 import ru.nsu.crossfitbuddy.core.exception.SecurityErrorHandler;
 import ru.nsu.crossfitbuddy.core.repository.UserAccountRepository;
 import ru.nsu.crossfitbuddy.core.service.JwtService;
+import ru.nsu.crossfitbuddy.core.service.WorkoutCopyService;
 import ru.nsu.crossfitbuddy.core.service.WorkoutCreationService;
 import ru.nsu.crossfitbuddy.core.service.WorkoutService;
 
@@ -71,6 +72,9 @@ class WorkoutControllerTest {
     @MockitoBean
     SecurityErrorHandler securityErrorHandler;
 
+    @MockitoBean
+    WorkoutCopyService workoutCopyService;
+
     private CurrentUser principal;
     private OwnWorkoutRequest ownWorkoutRequest;
 
@@ -91,7 +95,8 @@ class WorkoutControllerTest {
                 workoutCreationService,
                 jwtService,
                 userAccountRepository,
-                securityErrorHandler
+                securityErrorHandler,
+                workoutCopyService
         );
         SecurityContextHolder.clearContext();
     }
