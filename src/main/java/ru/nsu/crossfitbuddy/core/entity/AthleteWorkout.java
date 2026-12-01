@@ -43,7 +43,7 @@ public class AthleteWorkout {
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 30)
-    private WorkoutInstanceStatus status;
+    private AthleteWorkoutStatus status;
 
     private Instant startedAt;
     private Instant completedAt;
@@ -60,24 +60,24 @@ public class AthleteWorkout {
         return AthleteWorkout.builder()
                 .workout(workout)
                 .athlete(athlete)
-                .status(WorkoutInstanceStatus.NEW)
+                .status(AthleteWorkoutStatus.NEW)
                 .build();
     }
 
     public void markInProgress(Instant startedAt) {
-        this.status = WorkoutInstanceStatus.IN_PROGRESS;
+        this.status = AthleteWorkoutStatus.IN_PROGRESS;
         this.startedAt = startedAt;
         this.completedAt = null;
     }
 
     public void reset() {
-        this.status = WorkoutInstanceStatus.NEW;
+        this.status = AthleteWorkoutStatus.NEW;
         this.startedAt = null;
         this.completedAt = null;
     }
 
     public void markDone() {
-        this.status = WorkoutInstanceStatus.DONE;
+        this.status = AthleteWorkoutStatus.DONE;
         this.completedAt = Instant.now();
     }
 }

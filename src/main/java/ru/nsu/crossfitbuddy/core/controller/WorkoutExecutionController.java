@@ -6,6 +6,8 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -37,5 +39,31 @@ public class WorkoutExecutionController {
         var role = UserRole.valueOf(user.activeRole());
         var execution = executionService.start(workoutId, user.id(), role);
         return ResponseEntity.status(HttpStatus.CREATED).body(execution);
+    }
+
+    @GetMapping
+    @ActiveRoleIn(UserRole.ATHLETE)
+    @Operation(summary = "Получить текущее выполнение тренировки")
+    public ResponseEntity<WorkoutExecutionResponse> get(
+            @PathVariable UUID workoutId,
+            @AuthenticationPrincipal CurrentUser user
+    ) {
+        return ResponseEntity.ok(
+                executionService.getCurrentExecution(workoutId, user.id())
+        );
+    }
+
+    @DeleteMapping
+    @ActiveRoleIn(UserRole.ATHLETE)
+    @Operation(summary = "Отменить выполнение тренировки")
+    @ApiResponse(responseCode = "204", description = "Выполнение отменено")
+    @ApiResponse(responseCode = "404", description = "Экземпляр не найден")
+    @ApiResponse(responseCode = "409", description = "Экземпляр не находится в IN_PROGRESS")
+    public ResponseEntity<Void> cancel(
+            @PathVariable UUID workoutId,
+            @AuthenticationPrincipal CurrentUser user
+    ) {
+        executionService.cancel(workoutId, user.id());
+        return ResponseEntity.noContent().build();
     }
 }
