@@ -7,12 +7,12 @@ import lombok.NoArgsConstructor;
 public final class Paths {
     // workouts
     public static final String WORKOUTS = "/v1/workouts";
+    public static final String WORKOUTS_BY_ID = "/{id}";
 
     // complex
     public static final String COMPLEX = "/v1/complex";
     public static final String COMPLEX_FORMATS = "/formats";
     public static final String COMPLEX_FORMATS_BY_TYPE = "/{type}";
-
 
     // auth
     public static final String AUTH = "/v1/auth";
@@ -47,5 +47,4 @@ public final class Paths {
     public static final String GENERAL_EXERCISES_GET_EXERCISES = "/get/all-exercises";
     public static final String GENERAL_EXERCISES_CATALOG = "/catalog";
     public static final String GENERAL_EXERCISES_DETAILS = "/{id}";
-
 }

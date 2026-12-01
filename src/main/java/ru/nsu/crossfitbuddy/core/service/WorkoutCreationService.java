@@ -7,8 +7,10 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.validation.annotation.Validated;
 import ru.nsu.crossfitbuddy.core.dto.workout.OwnWorkoutRequest;
+import ru.nsu.crossfitbuddy.core.dto.workout.WorkoutExerciseRequest;
 import ru.nsu.crossfitbuddy.core.dto.workout.WorkoutFieldError;
 import ru.nsu.crossfitbuddy.core.dto.workout.WorkoutResponse;
+import ru.nsu.crossfitbuddy.core.dto.workout.WorkoutStageRequest;
 import ru.nsu.crossfitbuddy.core.entity.ComplexFormat;
 import ru.nsu.crossfitbuddy.core.entity.ComplexFormatType;
 import ru.nsu.crossfitbuddy.core.entity.CurrentUser;
@@ -38,13 +40,13 @@ public class WorkoutCreationService {
     public WorkoutResponse createOwn(CurrentUser user, @NotNull @Valid OwnWorkoutRequest request) {
         policy.requireOwnWorkoutCreation(user);
         var stages = workouts.lockStages(request.stages().stream()
-            .map(stage -> stage.workoutStageId()).collect(Collectors.toSet())).stream()
+            .map(WorkoutStageRequest::workoutStageId).collect(Collectors.toSet())).stream()
             .collect(Collectors.toMap(WorkoutStage::getId, Function.identity()));
         var formats = workouts.lockFormats(request.stages().stream()
-            .map(stage -> stage.format()).collect(Collectors.toSet())).stream()
+            .map(WorkoutStageRequest::format).collect(Collectors.toSet())).stream()
             .collect(Collectors.toMap(ComplexFormat::getType, Function.identity()));
         var exerciseIds = request.stages().stream().flatMap(stage -> stage.rounds().stream())
-            .flatMap(round -> round.exercises().stream()).map(exercise -> exercise.exerciseId())
+            .flatMap(round -> round.exercises().stream()).map(WorkoutExerciseRequest::exerciseId)
             .collect(Collectors.toSet());
         var exercises = workouts.lockAvailableExercises(exerciseIds, user.id()).stream()
             .collect(Collectors.toMap(Exercise::getId, Function.identity()));
