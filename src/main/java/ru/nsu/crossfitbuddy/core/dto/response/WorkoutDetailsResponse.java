@@ -1,5 +1,7 @@
 package ru.nsu.crossfitbuddy.core.dto.response;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
+import ru.nsu.crossfitbuddy.core.entity.AthleteWorkoutStatus;
 import ru.nsu.crossfitbuddy.core.entity.WorkoutStatus;
 import ru.nsu.crossfitbuddy.core.entity.WorkoutType;
 
@@ -14,5 +16,7 @@ public record WorkoutDetailsResponse(
     WorkoutStatus status,
     Integer durationSec,
     List<ComplexResponse> complexes,
-    List<WorkoutMaterialResponse> materials
+    List<WorkoutMaterialResponse> materials,
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    AthleteWorkoutStatus instanceStatus
 ){}
