@@ -1,22 +1,10 @@
 spring:
-  config:
-    import: optional:file:.env[.properties]
-  application:
-    name: crossfitbuddy-backend
-  datasource:
-    username: ${DB_USERNAME}
-    password: ${DB_PASSWORD}
-    driver-class-name: org.postgresql.Driver
-    url: jdbc:postgresql://${DB_HOST}:${DB_PORT}/${DB_NAME}
-  profiles:
-    active: ${APP_ENV:default}
   jpa:
     open-in-view: false
     hibernate:
       ddl-auto: validate
   flyway:
     enabled: true
-    driver-class-name: org.postgresql.Driver
   servlet:
     multipart:
       max-file-size: 5MB
@@ -26,34 +14,24 @@ spring:
     parser:
       strict-duplicate-detection: true
   mail:
-    host: ${SMTP_HOST:localhost}
-    username: ${EMAIL_USERNAME:test@example.com}
-    password: ${EMAIL_PASSWORD}
-    port: ${SMTP_PORT:465}
-    templates:
-      emailConfirm: mail/emailConfirm
-      passwordRecovery: mail/passwordRecovery
+    host: localhost
+    port: 3025
+    username: test@example.com
+    password: test
     protocol: smtp
     properties:
       mail:
         smtp:
-          auth: true
-          ssl:
-            enable: true
+          auth: false
           starttls:
             enable: false
-            required: false
-
+    templates:
+      emailConfirm: mail/emailConfirm
+      passwordRecovery: mail/passwordRecovery
   s3File:
-    pendingTime: ${PENDING_TIME:10m}
-    getTime: ${GET_TIME:10m}
+    pendingTime: 10m
+    getTime: 10m
 
-server:
-  port: ${APP_PORT:8080}
-  shutdown: graceful
-  fromAddress: test@example.com
-  servlet:
-    context-path: /api
 
 management:
   health:
@@ -69,21 +47,29 @@ management:
       probes:
         enabled: true
 
+server:
+  shutdown: graceful
+  fromAddress: test@example.com
+  servlet:
+    context-path: /api
+
 app:
   frontend:
-    base-url: ${FRONTEND_BASE_URL:http://localhost:5173}
-    email-confirmation-path: ${EMAIL_CONFIRMATION_PATH:/auth/email-confirmation}
+    base-url: http://localhost:5173
+    email-confirmation-path: /auth/email-confirmation
   password-recovery:
-    code-ttl: ${PASSWORD_RECOVERY_CODE_TTL:15m}
-    max-attempts: ${PASSWORD_RECOVERY_MAX_ATTEMPTS:5}
+    code-ttl: 15m
+    max-attempts: 5
   jwt:
-    secret: ${JWT_SECRET:}
-    issuer: ${JWT_ISSUER:crossfitbuddy}
-    access-token-ttl: ${JWT_ACCESS_TOKEN_TTL:1h}
+    issuer: crossfitbuddy
+    access-token-ttl: 1h
   cors:
-    allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:5173}
+    allowed-origins: http://localhost:5173
   minio:
-    url: ${MINIO_URL:http://localhost:9000}
-    access-key: ${MINIO_ROOT_USER:minioadmin}
-    secret-key: ${MINIO_ROOT_PASSWORD:minioadmin}
-    bucket-name: ${MINIO_BUCKET_NAME:crossfitbuddy-avatars}
+    url: http://localhost:9000
+    access-key: minioadmin
+    secret-key: minioadmin
+    bucket-name: crossfitbuddy-avatars
+  s3File:
+    pendingTime: 10m
+    getTime: 10m
