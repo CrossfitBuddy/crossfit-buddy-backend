@@ -11,20 +11,22 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
-import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockMultipartFile;
-import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.context.transaction.TestTransaction;
 import org.springframework.test.web.servlet.ResultActions;
-import org.testcontainers.junit.jupiter.Testcontainers;
 
 import ru.nsu.crossfitbuddy.core.controller.Paths;
+import ru.nsu.crossfitbuddy.core.entity.AthleteProfile;
+import ru.nsu.crossfitbuddy.core.entity.TrainerProfile;
+import ru.nsu.crossfitbuddy.core.entity.UserAccount;
+import ru.nsu.crossfitbuddy.core.entity.UserProfile;
 import ru.nsu.crossfitbuddy.core.entity.UserRole;
+import ru.nsu.crossfitbuddy.core.repository.AthleteProfileRepository;
+import ru.nsu.crossfitbuddy.core.repository.TrainerProfileRepository;
 import ru.nsu.crossfitbuddy.core.repository.UserAccountRepository;
-import ru.nsu.crossfitbuddy.core.repository.AbstractRepositoryTest;
 
 import io.minio.BucketExistsArgs;
 import io.minio.MakeBucketArgs;
@@ -35,28 +37,19 @@ import org.springframework.test.context.DynamicPropertySource;
 import org.testcontainers.containers.MinIOContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.utility.DockerImageName;
-
-import io.minio.BucketExistsArgs;
-import io.minio.MakeBucketArgs;
-import io.minio.MinioClient;
-import org.junit.jupiter.api.BeforeEach;
-import org.springframework.test.context.DynamicPropertyRegistry;
-import org.springframework.test.context.DynamicPropertySource;
-import org.testcontainers.containers.MinIOContainer;
-import org.testcontainers.junit.jupiter.Container;
-import org.testcontainers.utility.DockerImageName;
+import ru.nsu.crossfitbuddy.core.repository.UserProfileRepository;
+import ru.nsu.crossfitbuddy.integration.AbstractIntegrationTest;
 
 import javax.imageio.ImageIO;
 
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayOutputStream;
+import java.util.HashSet;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 
-@SpringBootTest(properties = "app.jwt.secret=MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=")
-@AutoConfigureMockMvc
-@Testcontainers
-class ProfileIntegrationTest extends AbstractRepositoryTest {
+class ProfileIntegrationTest extends AbstractIntegrationTest {
     @Container
     static MinIOContainer minio = new MinIOContainer(
             DockerImageName.parse("pgsty/minio:latest").asCompatibleSubstituteFor("minio/minio"));
@@ -70,13 +63,19 @@ class ProfileIntegrationTest extends AbstractRepositoryTest {
     }
 
     @Autowired
-    MockMvc mvc;
-
-    @Autowired
     JdbcTemplate database;
 
     @Autowired
-    UserAccountRepository accounts;
+    UserAccountRepository userAccountRepository;
+
+    @Autowired
+    AthleteProfileRepository athleteProfileRepository;
+
+    @Autowired
+    UserProfileRepository userProfileRepository;
+
+    @Autowired
+    TrainerProfileRepository trainerProfileRepository;
 
     @Autowired
     JwtService jwt;
@@ -93,8 +92,6 @@ class ProfileIntegrationTest extends AbstractRepositoryTest {
             minioClient.makeBucket(MakeBucketArgs.builder().bucket("test-bucket").build());
         }
     }
-
-    private static final String URL = "/v1/users/me";
 
     @Test
     @DisplayName("Получение профиля со всеми ролями")
@@ -162,6 +159,9 @@ class ProfileIntegrationTest extends AbstractRepositoryTest {
     void isolatesOwnersAndRequiresAuthentication() throws Exception {
         var first = owner(UserRole.ATHLETE);
         var second = owner(UserRole.ATHLETE);
+
+        var account = userAccountRepository.findById(first.id()).orElseThrow();
+
         replace(first, "{\"city\":\"Москва\"}")
                 .andExpect(status().isOk());
         mvc.perform(get(Paths.PROFILE).header(HttpHeaders.AUTHORIZATION, second.token()))
@@ -174,7 +174,10 @@ class ProfileIntegrationTest extends AbstractRepositoryTest {
                 .andExpect(status().isUnauthorized());
         mvc.perform(get(Paths.PROFILE).header(HttpHeaders.AUTHORIZATION, "Bearer invalid"))
                 .andExpect(status().isUnauthorized());
-        database.update("update user_account set enabled=false where id=?", first.id());
+
+        account.setEnabled(false);
+        userAccountRepository.save(account);
+
         replace(first, "{}")
                 .andExpect(status().isUnauthorized());
     }
@@ -183,14 +186,18 @@ class ProfileIntegrationTest extends AbstractRepositoryTest {
     @DisplayName("Ошибка при отсутствии профиля")
     void reportsMissingProfilesAndRollsBack() throws Exception {
         var owner = owner(UserRole.ATHLETE);
-        database.update("delete from athlete_profile where user_id=?", owner.id());
+
+        athleteProfileRepository.deleteById(owner.id());
+
         replace(owner, "{\"city\":\"Не сохранять\",\"athlete\":{\"heightCm\":180}}")
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("code").value("ROLE_PROFILE_NOT_FOUND"));
         assertThat(database.queryForObject("select city from user_profile where user_id=?",
                 String.class,
                 owner.id())).isNull();
-        database.update("delete from user_profile where user_id=?", owner.id());
+
+        userProfileRepository.deleteById(owner.id());
+
         mvc.perform(get(Paths.PROFILE).header(HttpHeaders.AUTHORIZATION, owner.token()))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("code").value("PROFILE_NOT_FOUND"));
@@ -200,16 +207,28 @@ class ProfileIntegrationTest extends AbstractRepositoryTest {
     @DisplayName("Одновременные PUT сохраняют один целый профиль")
     void serializesCompleteReplacements() {
         var owner = owner(UserRole.ATHLETE);
+
+        TestTransaction.flagForCommit();
+        TestTransaction.end();
+        TestTransaction.start();
+
         var first = CompletableFuture.supplyAsync(() -> replaceStatus(owner,
                 "{\"city\":\"Москва\",\"about\":\"Первый\"}"));
         var second = CompletableFuture.supplyAsync(() -> replaceStatus(owner,
                 "{\"city\":\"Омск\",\"about\":\"Второй\"}"));
+
         assertThat(first.join()).isEqualTo(200);
         assertThat(second.join()).isEqualTo(200);
+
         var row = database.queryForMap("select city, about from user_profile where user_id=?",
                 owner.id());
         assertThat(row).isIn(java.util.Map.of("city", "Москва", "about", "Первый"),
                 java.util.Map.of("city", "Омск", "about", "Второй"));
+
+        database.update("delete from athlete_profile where user_id = ?", owner.id());
+        database.update("delete from user_profile where user_id = ?", owner.id());
+        database.update("delete from user_roles where user_id = ?", owner.id());
+        database.update("delete from user_account where id = ?", owner.id());
     }
 
     @Test
@@ -297,7 +316,7 @@ class ProfileIntegrationTest extends AbstractRepositoryTest {
 
     private ResultActions upload(Owner owner, byte[] bytes, String contentType, String filename)
             throws Exception {
-        return mvc.perform(multipart(org.springframework.http.HttpMethod.PUT, URL + "/avatar")
+        return mvc.perform(multipart(org.springframework.http.HttpMethod.PUT, Paths.AVATAR)
                 .file(new MockMultipartFile("file", filename, contentType, bytes))
                 .header(HttpHeaders.AUTHORIZATION, owner.token()));
     }
@@ -313,7 +332,7 @@ class ProfileIntegrationTest extends AbstractRepositoryTest {
         var defaults = json.createObjectNode();
         defaults.put("firstName", "Иван");
         defaults.put("lastName", "Иванов");
-        var roles = accounts.findById(owner.id()).orElseThrow().getRoles();
+        var roles = userAccountRepository.findById(owner.id()).orElseThrow().getRoles();
         if (roles.contains(UserRole.ATHLETE))
             defaults.putObject("athlete");
         if (roles.contains(UserRole.TRAINER))
@@ -335,23 +354,38 @@ class ProfileIntegrationTest extends AbstractRepositoryTest {
     }
 
     private Owner owner(UserRole... roles) {
-        UUID id = UUID.randomUUID();
-        database.update("insert into user_account(id,email,password_hash) values (?,?,?)", id,
-                id + "@example.com", "not-a-login-hash");
-        database.update(
-                "insert into user_profile(user_id,first_name,last_name) values (?,'Иван','Иванов')",
-                id);
+        UserAccount account = new UserAccount();
+        account.setEmail(UUID.randomUUID() + "@example.com");
+        account.setPasswordHash("not-a-login-hash");
+        account.setEnabled(true);
+        UserAccount saved = userAccountRepository.save(account);
+
+        UserProfile profile = new UserProfile();
+        profile.setUser(account);
+        profile.setFirstName("Иван");
+        profile.setLastName("Иванов");
+        userProfileRepository.save(profile);
+
+        Set<UserRole> roleSet = new HashSet<>();
         for (var role : roles) {
-            database.update("insert into user_roles(user_id,role) values (?,cast(? as user_role))",
-                    id, role.name());
-            String table = role == UserRole.ATHLETE ? "athlete_profile" : "trainer_profile";
-            if (role != UserRole.ADMIN) {
-                database.update("insert into " + table + "(user_id) values (?)", id);
+            roleSet.add(role);
+
+            if (role == UserRole.ATHLETE) {
+                AthleteProfile athleteProfile = new AthleteProfile();
+                athleteProfile.setUser(account);
+                athleteProfileRepository.save(athleteProfile);
+            } else if (role == UserRole.TRAINER) {
+                TrainerProfile trainerProfile = new TrainerProfile();
+                trainerProfile.setUser(account);
+                trainerProfileRepository.save(trainerProfile);
             }
         }
 
-        return new Owner(id,
-                "Bearer " + jwt.issue(accounts.findById(id).orElseThrow(), roles[0]).value());
+        account.setRoles(roleSet);
+        userAccountRepository.save(account);
+
+        return new Owner(saved.getId(),
+                "Bearer " + jwt.issue(userAccountRepository.findById(saved.getId()).orElseThrow(), roles[0]).value());
     }
 
     private record Owner(

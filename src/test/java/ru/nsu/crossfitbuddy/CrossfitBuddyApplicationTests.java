@@ -4,7 +4,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.client.TestRestTemplate;
 import org.springframework.context.ApplicationContext;
 import org.springframework.http.HttpEntity;
@@ -15,17 +14,14 @@ import org.springframework.http.MediaType;
 import ru.nsu.crossfitbuddy.core.controller.InfraPaths;
 import ru.nsu.crossfitbuddy.core.controller.Paths;
 import ru.nsu.crossfitbuddy.core.dto.response.ErrorResponse;
-import ru.nsu.crossfitbuddy.core.repository.AbstractRepositoryTest;
 import ru.nsu.crossfitbuddy.core.service.JwtService;
 import ru.nsu.crossfitbuddy.core.service.AuthService;
 import ru.nsu.crossfitbuddy.core.repository.UserAccountRepository;
+import ru.nsu.crossfitbuddy.integration.AbstractIntegrationTest;
 
 import java.util.Map;
 
-@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
-        "app.jwt.secret=MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=",
-        "management.health.mail.enabled=false" })
-class CrossfitBuddyApplicationTests extends AbstractRepositoryTest {
+class CrossfitBuddyApplicationTests extends AbstractIntegrationTest {
     @Autowired
     private ApplicationContext context;
 

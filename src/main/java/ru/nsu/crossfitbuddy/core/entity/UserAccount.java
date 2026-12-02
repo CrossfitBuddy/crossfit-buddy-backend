@@ -37,7 +37,7 @@ import java.util.UUID;
 @Builder
 @Entity
 @Table(name = "user_account")
-@NoArgsConstructor(access = AccessLevel.PROTECTED)
+@NoArgsConstructor
 @AllArgsConstructor(access = AccessLevel.PRIVATE)
 public class UserAccount {
     @Id
@@ -47,7 +47,7 @@ public class UserAccount {
     @Column(nullable = false, length = 320)
     private String email;
 
-    @Column(name = "password_hash", nullable = false, length = 255)
+    @Column(name = "password_hash", nullable = false)
     private String passwordHash;
 
     @Builder.Default

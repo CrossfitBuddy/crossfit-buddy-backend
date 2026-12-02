@@ -7,17 +7,11 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
-import org.testcontainers.containers.PostgreSQLContainer;
-import org.testcontainers.junit.jupiter.Container;
-import org.testcontainers.junit.jupiter.Testcontainers;
+import ru.nsu.crossfitbuddy.core.repository.AbstractRepositoryTest;
 
 import java.util.UUID;
 
-@Testcontainers
-class OwnWorkoutMigrationIntegrationTest {
-    @Container
-    static final PostgreSQLContainer<?> POSTGRES = new PostgreSQLContainer<>("postgres:17");
-
+class OwnWorkoutMigrationIntegrationTest extends AbstractRepositoryTest {
     @Test
     @DisplayName("Обновление общей схемы")
     void preservesExistingComplexesAndSecondsWhenExtendingWorkout() {
