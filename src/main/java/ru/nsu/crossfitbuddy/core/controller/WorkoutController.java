@@ -1,5 +1,6 @@
 package ru.nsu.crossfitbuddy.core.controller;
 
+import org.springframework.web.bind.annotation.DeleteMapping;
 import ru.nsu.crossfitbuddy.core.service.WorkoutCreationService;
 import ru.nsu.crossfitbuddy.core.dto.workout.WorkoutResponse;
 import ru.nsu.crossfitbuddy.core.dto.workout.WorkoutErrorResponse;
@@ -142,7 +143,7 @@ public class WorkoutController {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(workouts.list(user, request));
     }
 
-    @GetMapping("/{id}")
+    @GetMapping(Paths.WORKOUTS_BY_ID)
     @Operation(
         summary = "Получить карточку тренировки",
         description = "Возвращает подробную информацию о тренировке: название, тип, статус, длительность, "
@@ -185,5 +186,38 @@ public class WorkoutController {
         @AuthenticationPrincipal
         CurrentUser currentUser) {
         return ResponseEntity.ok(workouts.findDetails(id, currentUser.id(), UserRole.valueOf(currentUser.activeRole())));
+    }
+
+    @DeleteMapping(Paths.WORKOUTS_BY_ID)
+    @Operation(
+            summary = "Удалить тренировку",
+            description = "Удаляет собственную ещё не начатую тренировку (DRAFT/READY) вместе с комплексами."
+                    + "Для SHARED-тренировки требуется confirmSharedDeletion=true")
+    @ActiveRoleIn({UserRole.ATHLETE, UserRole.TRAINER, UserRole.ADMIN})
+    @ApiResponses({
+            @ApiResponse(responseCode = "204", description = "Тренировка удалена целиком"),
+            @ApiResponse(responseCode = "400", description = "Некорректный идентификатор",
+                    content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+            @ApiResponse(responseCode = "401", description = "Требуется действующий JWT",
+                    content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+            @ApiResponse(responseCode = "403", description = "Нет права удалять: не создатель, ASSIGNED или чужая SHARED. Code: WORKOUT_DELETE_FORBIDDEN",
+                    content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+            @ApiResponse(responseCode = "404", description = "Не найдена, недоступна или уже удалена. Code: WORKOUT_NOT_FOUND",
+                    content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+            @ApiResponse(responseCode = "409", description = "Недопустимый статус (WORKOUT_NOT_DELETABLE) или требуется подтверждение shared (SHARED_DELETE_CONFIRM_REQUIRED)",
+                    content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+    })
+    public ResponseEntity<Void> delete(
+            @Parameter(description = "Идентификатор тренировки", required = true)
+            @PathVariable UUID id,
+
+            @Parameter(hidden = true)
+            @AuthenticationPrincipal CurrentUser currentUser,
+
+            @Parameter(description = "Явное подтверждение удаления SHARED-тренировки со стороны frontend: доступ исчезнет у всех участников")
+            @RequestParam(defaultValue = "false", name = Parameters.CONFIRM_SHARED_DELETION) boolean confirmSharedDeletion
+    ) {
+        workouts.delete(id, currentUser, confirmSharedDeletion);
+        return ResponseEntity.noContent().build();
     }
 }

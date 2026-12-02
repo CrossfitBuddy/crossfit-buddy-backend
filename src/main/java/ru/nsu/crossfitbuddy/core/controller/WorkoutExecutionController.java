@@ -21,7 +21,7 @@ import ru.nsu.crossfitbuddy.core.service.WorkoutExecutionService;
 import java.util.UUID;
 
 @RestController
-@RequestMapping("/api/v1/workouts/{workoutId}/execution")
+@RequestMapping(Paths.WORKOUTS + Paths.WORKOUTS_BY_ID + Paths.WORKOUT_EXECUTION)
 @RequiredArgsConstructor
 public class WorkoutExecutionController {
     private final WorkoutExecutionService executionService;
