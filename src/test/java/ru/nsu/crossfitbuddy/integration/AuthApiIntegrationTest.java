@@ -4,18 +4,14 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
-import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
-import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import ru.nsu.crossfitbuddy.core.controller.Paths;
 import ru.nsu.crossfitbuddy.core.entity.UserRole;
-import ru.nsu.crossfitbuddy.core.repository.AbstractRepositoryTest;
 import ru.nsu.crossfitbuddy.core.repository.AthleteProfileRepository;
 import ru.nsu.crossfitbuddy.core.repository.UserAccountRepository;
 import ru.nsu.crossfitbuddy.core.repository.UserProfileRepository;
@@ -37,17 +33,12 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-@SpringBootTest(properties = "app.jwt.secret=MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=")
-@AutoConfigureMockMvc
-class AuthApiIntegrationTest extends AbstractRepositoryTest {
+class AuthApiIntegrationTest extends AbstractIntegrationTest {
     private static final String PASSWORD = "StrongPassword12345";
 
     private static final String AUTH_REGISTER_PATH = Paths.AUTH + Paths.AUTH_REGISTER;
     private static final String AUTH_LOGIN_PATH = Paths.AUTH + Paths.AUTH_LOGIN;
     private static final String AUTH_ME_PATH = Paths.AUTH + Paths.AUTH_ME;
-
-    @Autowired
-    MockMvc mvc;
 
     @Autowired
     ObjectMapper json;
@@ -98,7 +89,8 @@ class AuthApiIntegrationTest extends AbstractRepositoryTest {
                 .isEqualTo("Иван");
         assertThat(athleteProfileRepository.findById(account.getId())).isPresent();
 
-        database.update("update user_account set enabled = true where id = ?", userId);
+        account.setEnabled(true);
+        userAccountRepository.save(account);
 
         String token = extractAccessToken(login(email, PASSWORD)
                 .andExpect(status().isOk()));

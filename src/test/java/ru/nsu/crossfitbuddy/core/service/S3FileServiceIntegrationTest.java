@@ -1,20 +1,18 @@
 package ru.nsu.crossfitbuddy.core.service;
 
-import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertNotNull;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.when;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
 
 import java.util.HashSet;
 import java.util.Set;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.jdbc.AutoConfigureTestDatabase;
-import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
-import org.testcontainers.junit.jupiter.Testcontainers;
 
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
@@ -28,14 +26,12 @@ import ru.nsu.crossfitbuddy.core.entity.S3FileStatus;
 import ru.nsu.crossfitbuddy.core.entity.UserAccount;
 import ru.nsu.crossfitbuddy.core.entity.UserProfile;
 import ru.nsu.crossfitbuddy.core.entity.UserRole;
-import ru.nsu.crossfitbuddy.core.repository.AbstractRepositoryTest;
 import ru.nsu.crossfitbuddy.core.repository.S3FileRepository;
 import ru.nsu.crossfitbuddy.core.repository.UserAccountRepository;
 import ru.nsu.crossfitbuddy.core.repository.UserProfileRepository;
+import ru.nsu.crossfitbuddy.integration.AbstractIntegrationTest;
 
-@SpringBootTest(properties = "app.jwt.secret=MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=")
-@Testcontainers
-class S3FileServiceIntegrationTest extends AbstractRepositoryTest {
+class S3FileServiceIntegrationTest extends AbstractIntegrationTest {
 
   private static final String OLD_PASSWORD = "OldStrongPassword123";
 
@@ -101,7 +97,7 @@ class S3FileServiceIntegrationTest extends AbstractRepositoryTest {
 
   @Test
   @Transactional
-  void Should_SaveEntityInDB_WhenRequestPending() throws Exception {
+  void Should_SaveEntityInDB_WhenRequestPending() {
 
     var currentUser = createCurrentUser();
     var request = new S3UploadURLRequestDTO("name", MimoType.PNG, 123L);
@@ -121,7 +117,7 @@ class S3FileServiceIntegrationTest extends AbstractRepositoryTest {
 
   @Test
   @Transactional
-  void Should_SetFileIsReady_WhenSetReadyAndGet() throws Exception {
+  void Should_SetFileIsReady_WhenSetReadyAndGet() {
 
     var currentUser = createCurrentUser();
     var request = new S3UploadURLRequestDTO("name", MimoType.PNG, 123L);

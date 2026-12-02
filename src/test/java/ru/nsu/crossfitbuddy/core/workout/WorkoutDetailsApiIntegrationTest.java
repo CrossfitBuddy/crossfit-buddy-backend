@@ -1,8 +1,8 @@
 package ru.nsu.crossfitbuddy.core.workout;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.persistence.EntityManager;
-import jakarta.persistence.NoResultException;
 import jakarta.persistence.PersistenceContext;
 
 import org.junit.jupiter.api.AfterEach;
@@ -12,22 +12,36 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.web.client.TestRestTemplate;
-import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.context.annotation.Import;
-import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
-import org.springframework.http.HttpMethod;
-import org.springframework.http.HttpStatus;
-import org.springframework.http.ResponseEntity;
+import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
-import org.springframework.web.util.UriComponentsBuilder;
-
-import ru.nsu.crossfitbuddy.core.entity.*;
-import ru.nsu.crossfitbuddy.core.repository.*;
+import ru.nsu.crossfitbuddy.core.controller.Paths;
+import ru.nsu.crossfitbuddy.core.entity.Complex;
+import ru.nsu.crossfitbuddy.core.entity.ComplexFormat;
+import ru.nsu.crossfitbuddy.core.entity.ComplexFormatType;
+import ru.nsu.crossfitbuddy.core.entity.ComplexRound;
+import ru.nsu.crossfitbuddy.core.entity.Exercise;
+import ru.nsu.crossfitbuddy.core.entity.ExerciseCategory;
+import ru.nsu.crossfitbuddy.core.entity.RoundExercise;
+import ru.nsu.crossfitbuddy.core.entity.SubscriptionStatus;
+import ru.nsu.crossfitbuddy.core.entity.TrainerSubscription;
+import ru.nsu.crossfitbuddy.core.entity.UserAccount;
+import ru.nsu.crossfitbuddy.core.entity.UserRole;
+import ru.nsu.crossfitbuddy.core.entity.Workout;
+import ru.nsu.crossfitbuddy.core.entity.WorkoutMaterial;
+import ru.nsu.crossfitbuddy.core.entity.WorkoutMaterialType;
+import ru.nsu.crossfitbuddy.core.entity.WorkoutParticipant;
+import ru.nsu.crossfitbuddy.core.entity.WorkoutStage;
+import ru.nsu.crossfitbuddy.core.entity.WorkoutStatus;
+import ru.nsu.crossfitbuddy.core.entity.WorkoutType;
+import ru.nsu.crossfitbuddy.core.repository.TrainerSubscriptionRepository;
+import ru.nsu.crossfitbuddy.core.repository.UserAccountRepository;
+import ru.nsu.crossfitbuddy.core.repository.WorkoutParticipantRepository;
+import ru.nsu.crossfitbuddy.core.repository.WorkoutRepository;
 import ru.nsu.crossfitbuddy.core.service.JwtService;
+import ru.nsu.crossfitbuddy.integration.AbstractIntegrationTest;
 
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -38,18 +52,15 @@ import java.util.Set;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static ru.nsu.crossfitbuddy.core.entity.UserRole.*;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static ru.nsu.crossfitbuddy.core.entity.UserRole.ATHLETE;
+import static ru.nsu.crossfitbuddy.core.entity.UserRole.TRAINER;
 
-@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
-    "app.jwt.secret=" + WorkoutDetailsApiIntegrationTest.SECRET
-})
 @Import(WorkoutFixtureConfiguration.class)
-class WorkoutDetailsApiIntegrationTest extends AbstractRepositoryTest {
-    static final String SECRET = "MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=";
+class WorkoutDetailsApiIntegrationTest extends AbstractIntegrationTest {
     static final Instant DAY = Instant.parse("2026-11-09T00:00:00Z");
 
-    @Autowired TestRestTemplate http;
-    @LocalServerPort int port;
     @Autowired UserAccountRepository accounts;
     @Autowired WorkoutRepository workouts;
     @Autowired WorkoutParticipantRepository participants;
@@ -64,55 +75,51 @@ class WorkoutDetailsApiIntegrationTest extends AbstractRepositoryTest {
     private final List<UUID> participantIds = new ArrayList<>();
     private final List<UUID> subscriptionIds = new ArrayList<>();
 
-    /**
-     * Атлет запрашивает собственную карточку. В ответе есть название, длительность, дерево
-     * complexes -> rounds -> exercises и материалы. Приватных полей (createdBy, participants,
-     * type, updatedAt, workout внутри stage и т.д.) в JSON нет.
-     */
     @DisplayName("Владелец получает карточку с комплексами, упражнениями и материалами без приватных полей")
     @Test
-    void ownWorkoutReturnsFullCardWithoutPrivateFields() {
+    void ownWorkoutReturnsFullCardWithoutPrivateFields() throws Exception {
         // Given
         var athlete = account(ATHLETE);
-        var workout = workout(athlete, WorkoutType.OWN,WorkoutStatus.READY, "AMRAP для всего тела", DAY);
+        var workout = workout(athlete, WorkoutType.OWN, WorkoutStatus.READY, "AMRAP для всего тела", DAY);
 
         new TransactionTemplate(txManager).executeWithoutResult(status -> {
             var amrap = new ComplexFormat(ComplexFormatType.AMRAP, "AMRAP", "AMRAP описание");
             var wod = WorkoutStage.builder().id(3).code("WOD").name("WOD").build();
             var burpee = new Exercise();
             burpee.setName("Приседания");
-            burpee.setDescription("Описание приесдания");
+            burpee.setDescription("Описание приседания");
             burpee.setCategory(ExerciseCategory.CARDIO);
             burpee.setCommon(true);
             em.persist(burpee);
 
             var complex = Complex.builder()
-                .workout(workout).workoutStage(wod).complexFormat(amrap)
-                .timeLimitSeconds(600).targetRounds(5).intervalSeconds(30)
-                .build();
+                    .workout(workout).workoutStage(wod).complexFormat(amrap)
+                    .timeLimitSeconds(600).targetRounds(5).intervalSeconds(30)
+                    .build();
             em.persist(complex);
 
             var round = ComplexRound.builder()
-                .complex(complex).position(1).repeatCount(3)
-                .build();
+                    .complex(complex).position(1).repeatCount(3)
+                    .build();
             em.persist(round);
 
             var roundExercise = RoundExercise.builder()
-                .round(round).exercise(burpee).position(1)
-                .repetitions(10)
-                .weightKg(new BigDecimal("60.00"))
-                .notes("Без прыжка")
-                .build();
+                    .round(round).exercise(burpee).position(1)
+                    .repetitions(10)
+                    .weightKg(new BigDecimal("60.00"))
+                    .notes("Без прыжка")
+                    .build();
             em.persist(roundExercise);
 
             em.persist(WorkoutMaterial.builder()
-                .workout(workout)
-                .workoutMaterialType(WorkoutMaterialType.VIDEO)
-                .title("Демонстрация")
-                .url("https://youtu.be/demo")
-                .build());
+                    .workout(workout)
+                    .workoutMaterialType(WorkoutMaterialType.VIDEO)
+                    .title("Демонстрация")
+                    .url("https://youtu.be/demo")
+                    .build());
 
             em.flush();
+            em.clear();
         });
 
         var token = token(athlete, ATHLETE);
@@ -120,13 +127,11 @@ class WorkoutDetailsApiIntegrationTest extends AbstractRepositoryTest {
         // When
         var response = getById(token, workout.getId());
 
-        // Then (статус и заголовки)
-        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
-
-        var body = response.getBody();
-        System.out.println(body.toPrettyString());
-
         // Then
+        response.andExpect(status().isOk());
+
+        var body = parseBody(response);
+
         assertThat(body.path("id").asText()).isEqualTo(workout.getId().toString());
         assertThat(body.path("title").asText()).isEqualTo("AMRAP для всего тела");
         assertThat(body.path("status").asText()).isEqualTo("READY");
@@ -154,7 +159,7 @@ class WorkoutDetailsApiIntegrationTest extends AbstractRepositoryTest {
         assertThat(exerciseJson.path("position").asInt()).isEqualTo(1);
         assertThat(exerciseJson.path("repetitions").asInt()).isEqualTo(10);
         assertThat(exerciseJson.path("weightKg").decimalValue())
-            .isEqualByComparingTo("60.00");
+                .isEqualByComparingTo("60.00");
         assertThat(exerciseJson.path("notes").asText()).isEqualTo("Без прыжка");
 
         // Then (materials)
@@ -182,31 +187,30 @@ class WorkoutDetailsApiIntegrationTest extends AbstractRepositoryTest {
 
     @DisplayName("TRAINER видит свою карточку")
     @Test
-    void trainerSeesOwnWorkout() {
+    void trainerSeesOwnWorkout() throws Exception {
         var trainer = account(TRAINER);
         var own = workout(trainer, WorkoutType.OWN, WorkoutStatus.READY, "Своя", DAY);
-        var response = getById(token(trainer, TRAINER), own.getId());
-        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+        getById(token(trainer, TRAINER), own.getId())
+                .andExpect(status().isOk());
     }
 
     @DisplayName("TRAINER видит назначенную тренировку своего атлета при ACTIVE-подписке")
     @Test
-    void trainerSeesAssignedOfAthleteWithActiveSubscription() {
+    void trainerSeesAssignedOfAthleteWithActiveSubscription() throws Exception {
         var trainer = account(TRAINER);
         var athlete = account(ATHLETE);
         var assigned = workout(trainer, WorkoutType.ASSIGNED, WorkoutStatus.READY, "План", DAY);
         participant(assigned, trainer, athlete);
         subscribe(trainer, athlete, SubscriptionStatus.ACTIVE);
 
-        var response = getById(token(trainer, TRAINER), assigned.getId());
-
-        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+        getById(token(trainer, TRAINER), assigned.getId())
+                .andExpect(status().isOk());
     }
 
     @DisplayName("Атлет видит назначенную карточку только при ACTIVE-подписке на тренера-автора")
     @ParameterizedTest
     @EnumSource(SubscriptionStatus.class)
-    void assignedVisibleOnlyWithActiveSubscriptionToSameTrainer(SubscriptionStatus status) {
+    void assignedVisibleOnlyWithActiveSubscriptionToSameTrainer(SubscriptionStatus status) throws Exception {
         // Given
         var athlete = account(ATHLETE);
         var trainer = account(TRAINER);
@@ -215,25 +219,24 @@ class WorkoutDetailsApiIntegrationTest extends AbstractRepositoryTest {
         subscribe(trainer, athlete, status);
         var token = token(athlete, ATHLETE);
 
-        // When
-        var response = getById(token, assigned.getId());
-
-        // Then
+        // When / Then
         if (status == SubscriptionStatus.ACTIVE) {
-            assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
-            assertThat(response.getBody().path("id").asText())
-                .isEqualTo(assigned.getId().toString());
-            assertNoPrivateFields(response.getBody());
+            var response = getById(token, assigned.getId());
+            response.andExpect(status().isOk());
+            var body = parseBody(response);
+            assertThat(body.path("id").asText()).isEqualTo(assigned.getId().toString());
+            assertNoPrivateFields(body);
         } else {
-            assertThat(response.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
-            assertThat(response.getBody().path("code").asText())
-                .isEqualTo("WORKOUT_NOT_FOUND");
+            var response = getById(token, assigned.getId());
+            response.andExpect(status().isNotFound());
+            var body = parseBody(response);
+            assertThat(body.path("code").asText()).isEqualTo("WORKOUT_NOT_FOUND");
         }
     }
 
     @DisplayName("Подписка на другого тренера не открывает назначение")
     @Test
-    void assignmentRequiresSubscriptionToTheSameTrainer() {
+    void assignmentRequiresSubscriptionToTheSameTrainer() throws Exception {
         // Given
         var athlete = account(ATHLETE);
         var authorTrainer = account(TRAINER);
@@ -243,17 +246,16 @@ class WorkoutDetailsApiIntegrationTest extends AbstractRepositoryTest {
         subscribe(otherTrainer, athlete, SubscriptionStatus.ACTIVE);
         subscribe(authorTrainer, athlete, SubscriptionStatus.CANCELLED);
 
-        // When
+        // When / Then
         var response = getById(token(athlete, ATHLETE), assigned.getId());
-
-        // Then
-        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
-        assertThat(response.getBody().path("code").asText()).isEqualTo("WORKOUT_NOT_FOUND");
+        response.andExpect(status().isNotFound());
+        var body = parseBody(response);
+        assertThat(body.path("code").asText()).isEqualTo("WORKOUT_NOT_FOUND");
     }
 
     @DisplayName("Shared виден только участнику")
     @Test
-    void sharedVisibleOnlyToParticipant() {
+    void sharedVisibleOnlyToParticipant() throws Exception {
         // Given
         var participantAthlete = account(ATHLETE);
         var strangerAthlete = account(ATHLETE);
@@ -263,31 +265,33 @@ class WorkoutDetailsApiIntegrationTest extends AbstractRepositoryTest {
 
         // When / Then
         var ok = getById(token(participantAthlete, ATHLETE), shared.getId());
-        assertThat(ok.getStatusCode()).isEqualTo(HttpStatus.OK);
-        assertThat(ok.getBody().path("id").asText()).isEqualTo(shared.getId().toString());
-        assertNoPrivateFields(ok.getBody());
+        ok.andExpect(status().isOk());
+        var okBody = parseBody(ok);
+        assertThat(okBody.path("id").asText()).isEqualTo(shared.getId().toString());
+        assertNoPrivateFields(okBody);
 
         var denied = getById(token(strangerAthlete, ATHLETE), shared.getId());
-        assertThat(denied.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
-        assertThat(denied.getBody().path("code").asText()).isEqualTo("WORKOUT_NOT_FOUND");
+        denied.andExpect(status().isNotFound());
+        var deniedBody = parseBody(denied);
+        assertThat(deniedBody.path("code").asText()).isEqualTo("WORKOUT_NOT_FOUND");
     }
 
     @DisplayName("Своя карточка видна в DRAFT")
     @Test
-    void ownDraftVisibleToOwner() {
+    void ownDraftVisibleToOwner() throws Exception {
         var athlete = account(ATHLETE);
         var own = workout(athlete, WorkoutType.OWN, WorkoutStatus.DRAFT, "Черновик", DAY);
 
         var response = getById(token(athlete, ATHLETE), own.getId());
-
-        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
-        assertThat(response.getBody().path("id").asText()).isEqualTo(own.getId().toString());
-        assertThat(response.getBody().path("status").asText()).isEqualTo("DRAFT");
+        response.andExpect(status().isOk());
+        var body = parseBody(response);
+        assertThat(body.path("id").asText()).isEqualTo(own.getId().toString());
+        assertThat(body.path("status").asText()).isEqualTo("DRAFT");
     }
 
     @DisplayName("Черновики assigned и shared не видны атлету")
     @Test
-    void draftAssignedAndSharedHiddenFromAthlete() {
+    void draftAssignedAndSharedHiddenFromAthlete() throws Exception {
         // Given
         var athlete = account(ATHLETE);
         var trainer = account(TRAINER);
@@ -299,13 +303,13 @@ class WorkoutDetailsApiIntegrationTest extends AbstractRepositoryTest {
         var token = token(athlete, ATHLETE);
 
         // When / Then
-        assertThat(getById(token, assignedDraft.getId()).getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
-        assertThat(getById(token, sharedDraft.getId()).getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+        getById(token, assignedDraft.getId()).andExpect(status().isNotFound());
+        getById(token, sharedDraft.getId()).andExpect(status().isNotFound());
     }
 
     @DisplayName("Отсутствующая и недоступная карточки возвращают одинаковый ответ")
     @Test
-    void missingAndInaccessibleReturnSameResponse() {
+    void missingAndInaccessibleReturnSameResponse() throws Exception {
         // Given
         var athlete = account(ATHLETE);
         var foreignTrainer = account(TRAINER);
@@ -317,44 +321,47 @@ class WorkoutDetailsApiIntegrationTest extends AbstractRepositoryTest {
         var noAccess = getById(token, foreignWorkout.getId());
 
         // Then
-        assertThat(missing.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
-        assertThat(noAccess.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+        missing.andExpect(status().isNotFound());
+        noAccess.andExpect(status().isNotFound());
 
-        assertThat(missing.getBody().path("code").asText())
-            .isEqualTo("WORKOUT_NOT_FOUND");
-        assertThat(noAccess.getBody().path("code").asText())
-            .isEqualTo("WORKOUT_NOT_FOUND");
-        assertThat(missing.getBody().path("message").asText())
-            .isEqualTo(noAccess.getBody().path("message").asText());
+        var missingBody = parseBody(missing);
+        var noAccessBody = parseBody(noAccess);
+
+        assertThat(missingBody.path("code").asText()).isEqualTo("WORKOUT_NOT_FOUND");
+        assertThat(noAccessBody.path("code").asText()).isEqualTo("WORKOUT_NOT_FOUND");
+        assertThat(missingBody.path("message").asText())
+                .isEqualTo(noAccessBody.path("message").asText());
     }
+
     @DisplayName("durationSec == сумма timeLimitSeconds всех стадий")
     @Test
-    void durationIsSumOfAllStagesWhenAllHaveTimeLimit() {
+    void durationIsSumOfAllStagesWhenAllHaveTimeLimit() throws Exception {
         // Given
         var athlete = account(ATHLETE);
-        var workout = workout(athlete, WorkoutType.OWN, WorkoutStatus.READY,"Две стадии", DAY);
+        var workout = workout(athlete, WorkoutType.OWN, WorkoutStatus.READY, "Две стадии", DAY);
 
         new TransactionTemplate(txManager).executeWithoutResult(status -> {
             var amrap = new ComplexFormat(ComplexFormatType.AMRAP, "AMRAP", "AMRAP описание");
             var wod = WorkoutStage.builder().id(1).code("WOD").name("WOD").build();
 
             em.persist(Complex.builder()
-                .workout(workout).workoutStage(wod).complexFormat(amrap)
-                .timeLimitSeconds(300)
-                .build());
+                    .workout(workout).workoutStage(wod).complexFormat(amrap)
+                    .timeLimitSeconds(300)
+                    .build());
             em.persist(Complex.builder()
-                .workout(workout).workoutStage(wod).complexFormat(amrap)
-                .timeLimitSeconds(200)
-                .build());
+                    .workout(workout).workoutStage(wod).complexFormat(amrap)
+                    .timeLimitSeconds(200)
+                    .build());
             em.flush();
+            em.clear();
         });
 
         // When
         var response = getById(token(athlete, ATHLETE), workout.getId());
 
         // Then
-        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
-        var body = response.getBody();
+        response.andExpect(status().isOk());
+        var body = parseBody(response);
         assertThat(body.has("durationSec")).isTrue();
         assertThat(body.path("durationSec").isNull()).isFalse();
         assertThat(body.path("durationSec").asInt()).isEqualTo(500);
@@ -363,7 +370,7 @@ class WorkoutDetailsApiIntegrationTest extends AbstractRepositoryTest {
 
     @DisplayName("durationSec = null, если хотя бы у одной стадии нет timeLimitSeconds")
     @Test
-    void durationIsNullWhenAnyStageHasNoTimeLimit() {
+    void durationIsNullWhenAnyStageHasNoTimeLimit() throws Exception {
         // Given
         var athlete = account(ATHLETE);
         var workout = workout(athlete, WorkoutType.OWN, WorkoutStatus.READY, "Частично с лимитом", DAY);
@@ -373,22 +380,23 @@ class WorkoutDetailsApiIntegrationTest extends AbstractRepositoryTest {
             var wod = WorkoutStage.builder().id(1).code("WOD").name("WOD").build();
 
             em.persist(Complex.builder()
-                .workout(workout).workoutStage(wod).complexFormat(amrap)
-                .timeLimitSeconds(300)
-                .build());
+                    .workout(workout).workoutStage(wod).complexFormat(amrap)
+                    .timeLimitSeconds(300)
+                    .build());
             em.persist(Complex.builder()
-                .workout(workout).workoutStage(wod).complexFormat(amrap)
-                .timeLimitSeconds(null)
-                .build());
+                    .workout(workout).workoutStage(wod).complexFormat(amrap)
+                    .timeLimitSeconds(null)
+                    .build());
             em.flush();
+            em.clear();
         });
 
         // When
         var response = getById(token(athlete, ATHLETE), workout.getId());
 
         // Then
-        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
-        var body = response.getBody();
+        response.andExpect(status().isOk());
+        var body = parseBody(response);
         var duration = body.path("durationSec");
         assertThat(duration.isMissingNode() || duration.isNull()).isTrue();
         assertThat(body.path("complexes")).hasSize(2);
@@ -403,7 +411,7 @@ class WorkoutDetailsApiIntegrationTest extends AbstractRepositoryTest {
 
     @DisplayName("materials == пустой массив, если у тренировки нет материалов")
     @Test
-    void materialsEmptyArrayWhenNonePresent() {
+    void materialsEmptyArrayWhenNonePresent() throws Exception {
         // Given
         var athlete = account(ATHLETE);
         var workout = workout(athlete, WorkoutType.OWN, WorkoutStatus.READY, "Без материалов", DAY);
@@ -412,8 +420,8 @@ class WorkoutDetailsApiIntegrationTest extends AbstractRepositoryTest {
         var response = getById(token(athlete, ATHLETE), workout.getId());
 
         // Then
-        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
-        var body = response.getBody();
+        response.andExpect(status().isOk());
+        var body = parseBody(response);
 
         assertThat(body.has("materials")).isTrue();
         assertThat(body.path("materials").isArray()).isTrue();
@@ -423,33 +431,32 @@ class WorkoutDetailsApiIntegrationTest extends AbstractRepositoryTest {
 
     @DisplayName("Без токена - 401")
     @Test
-    void noTokenUnauthorized() {
+    void noTokenUnauthorized() throws Exception {
         var athlete = account(ATHLETE);
         var own = workout(athlete, WorkoutType.OWN, WorkoutStatus.DRAFT, "Title", DAY);
 
-        var response = getById(null, own.getId());
-
-        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
+        getById(null, own.getId())
+                .andExpect(status().isUnauthorized());
     }
 
     private UserAccount account(UserRole... roles) {
         var result = accounts.saveAndFlush(UserAccount.builder()
-            .email(UUID.randomUUID() + "@workout.test")
-            .passwordHash("unused").enabled(true)
-            .roles(new HashSet<>(List.of(roles)))
-            .activeRole(roles[0])
-            .build());
+                .email(UUID.randomUUID() + "@workout.test")
+                .passwordHash("unused").enabled(true)
+                .roles(new HashSet<>(List.of(roles)))
+                .activeRole(roles[0])
+                .build());
         accountIds.add(result.getId());
         return result;
     }
 
     private Workout workout(UserAccount creator, WorkoutType type,
-        WorkoutStatus status, String title, Instant date) {
+                            WorkoutStatus status, String title, Instant date) {
         time.set(date);
         var result = workouts.saveAndFlush(Workout.builder()
-            .createdBy(creator.getId())
-            .type(type).status(status).title(title)
-            .build());
+                .createdBy(creator.getId())
+                .type(type).status(status).title(title)
+                .build());
         workoutIds.add(result.getId());
         return result;
     }
@@ -458,19 +465,19 @@ class WorkoutDetailsApiIntegrationTest extends AbstractRepositoryTest {
         Set<String> top = new HashSet<>();
         body.fieldNames().forEachRemaining(top::add);
         assertThat(top).doesNotContain(
-            "createdBy", "participants", "sharedWith", "updatedAt", "createdAt");
+                "createdBy", "participants", "sharedWith", "updatedAt", "createdAt");
     }
 
     private WorkoutParticipant participant(Workout workout, UserAccount trainer, UserAccount athlete) {
         var result = participants.saveAndFlush(WorkoutParticipant.builder()
-            .workout(workout).trainer(trainer).athlete(athlete).build());
+                .workout(workout).trainer(trainer).athlete(athlete).build());
         participantIds.add(result.getId());
         return result;
     }
 
     private TrainerSubscription subscribe(UserAccount trainer, UserAccount athlete, SubscriptionStatus status) {
         var result = subscriptions.saveAndFlush(TrainerSubscription.builder()
-            .trainer(trainer).athlete(athlete).status(status).build());
+                .trainer(trainer).athlete(athlete).status(status).build());
         subscriptionIds.add(result.getId());
         return result;
     }
@@ -479,13 +486,17 @@ class WorkoutDetailsApiIntegrationTest extends AbstractRepositoryTest {
         return jwt.issue(account, role).value();
     }
 
-    private ResponseEntity<JsonNode> getById(String token, UUID id) {
-        var uri = UriComponentsBuilder
-            .fromUriString("http://localhost:" + port + "/api/v1/workouts/" + id)
-            .build().encode().toUri();
-        var headers = new HttpHeaders();
-        if (token != null) headers.setBearerAuth(token);
-        return http.exchange(uri, HttpMethod.GET, new HttpEntity<>(headers), JsonNode.class);
+    private ResultActions getById(String token, UUID id) throws Exception {
+        var request = get(Paths.WORKOUTS + "/" + id);
+        if (token != null) {
+            request.header(HttpHeaders.AUTHORIZATION, "Bearer " + token);
+        }
+        return mvc.perform(request);
+    }
+
+    private JsonNode parseBody(ResultActions response) throws Exception {
+        var json = response.andReturn().getResponse().getContentAsString();
+        return new ObjectMapper().readTree(json);
     }
 
     @AfterEach

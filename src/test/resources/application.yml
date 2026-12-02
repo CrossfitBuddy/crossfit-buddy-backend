@@ -1,0 +1,75 @@
+spring:
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+  flyway:
+    enabled: true
+  servlet:
+    multipart:
+      max-file-size: 5MB
+      max-request-size: 6MB
+  jackson:
+    default-property-inclusion: non_null
+    parser:
+      strict-duplicate-detection: true
+  mail:
+    host: localhost
+    port: 3025
+    username: test@example.com
+    password: test
+    protocol: smtp
+    properties:
+      mail:
+        smtp:
+          auth: false
+          starttls:
+            enable: false
+    templates:
+      emailConfirm: mail/emailConfirm
+      passwordRecovery: mail/passwordRecovery
+  s3File:
+    pendingTime: 10m
+    getTime: 10m
+
+
+management:
+  health:
+    mail:
+      enabled: false
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      show-details: never
+      probes:
+        enabled: true
+
+server:
+  shutdown: graceful
+  fromAddress: test@example.com
+  servlet:
+    context-path: /api
+
+app:
+  frontend:
+    base-url: http://localhost:5173
+    email-confirmation-path: /auth/email-confirmation
+  password-recovery:
+    code-ttl: 15m
+    max-attempts: 5
+  jwt:
+    issuer: crossfitbuddy
+    access-token-ttl: 1h
+  cors:
+    allowed-origins: http://localhost:5173
+  minio:
+    url: http://localhost:9000
+    access-key: minioadmin
+    secret-key: minioadmin
+    bucket-name: crossfitbuddy-avatars
+  s3File:
+    pendingTime: 10m
+    getTime: 10m

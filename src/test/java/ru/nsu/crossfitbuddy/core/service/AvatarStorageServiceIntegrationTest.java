@@ -6,10 +6,9 @@ import io.minio.PutObjectArgs;
 import io.minio.RemoveObjectArgs;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
-import ru.nsu.crossfitbuddy.core.repository.AbstractRepositoryTest;
+import ru.nsu.crossfitbuddy.integration.AbstractIntegrationTest;
 
 import java.util.UUID;
 
@@ -17,8 +16,7 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
-@SpringBootTest(properties = "app.jwt.secret=MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=")
-class AvatarStorageServiceIntegrationTest extends AbstractRepositoryTest {
+class AvatarStorageServiceIntegrationTest extends AbstractIntegrationTest {
 
     @Autowired
     private AvatarStorageService avatarStorageService;

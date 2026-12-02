@@ -10,18 +10,15 @@ import java.util.HashSet;
 import java.util.Set;
 import java.util.UUID;
 
+import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.jdbc.AutoConfigureTestDatabase;
-import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
-import org.testcontainers.junit.jupiter.Testcontainers;
 
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
 import jakarta.transaction.Transactional;
-import lombok.extern.slf4j.Slf4j;
 import ru.nsu.crossfitbuddy.core.dto.request.exercises.EquipmentPropertiesRequest;
 import ru.nsu.crossfitbuddy.core.dto.request.exercises.EquipmentPropertiesRequest.EquipmentPropertiesRequestBuilder;
 import ru.nsu.crossfitbuddy.core.dto.request.exercises.ExerciseEquipmentRequest;
@@ -45,7 +42,6 @@ import ru.nsu.crossfitbuddy.core.entity.UserAccount;
 import ru.nsu.crossfitbuddy.core.entity.UserProfile;
 import ru.nsu.crossfitbuddy.core.entity.UserRole;
 import ru.nsu.crossfitbuddy.core.mapper.GeneralExerciseMapper;
-import ru.nsu.crossfitbuddy.core.repository.AbstractRepositoryTest;
 import ru.nsu.crossfitbuddy.core.repository.GeneralExercisesRepository;
 import ru.nsu.crossfitbuddy.core.repository.S3FileRepository;
 import ru.nsu.crossfitbuddy.core.repository.UserAccountRepository;
@@ -53,12 +49,7 @@ import ru.nsu.crossfitbuddy.core.repository.UserProfileRepository;
 import ru.nsu.crossfitbuddy.core.service.GeneralExercisesService;
 import ru.nsu.crossfitbuddy.core.service.S3FilesService;
 
-@Slf4j
-@SpringBootTest(properties = {
-    "app.jwt.secret=MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY="
-})
-@Testcontainers
-class ExerciseTests extends AbstractRepositoryTest {
+class ExerciseTests extends AbstractIntegrationTest {
   @PersistenceContext
   private EntityManager entityManager;
 
@@ -88,8 +79,7 @@ class ExerciseTests extends AbstractRepositoryTest {
   @Autowired
   private GeneralExercisesService generalExercisesService;
 
-  private UUID fileId1 = UUID.randomUUID();
-  private UUID fileId2 = UUID.randomUUID();
+  private final UUID fileId1 = UUID.randomUUID();
 
   private UserAccount createTestAccount() {
     UserAccount account = UserAccount.builder()
@@ -159,7 +149,7 @@ class ExerciseTests extends AbstractRepositoryTest {
 
   @Test
   @Transactional
-  void Should_UpdateCorrect_WhenUpdateExercise() throws Exception {
+  void Should_UpdateCorrect_WhenUpdateExercise() {
     var request = testData();
     var account = createTestAccount();
     var exercise = generalExercisesService.createExercise(request,
@@ -186,7 +176,7 @@ class ExerciseTests extends AbstractRepositoryTest {
 
   @Test
   @Transactional
-  void Should_DataEquals_WhenCreateNewExercise() throws Exception {
+  void Should_DataEquals_WhenCreateNewExercise() {
 
     var request = testData();
     var account = createTestAccount();
@@ -203,7 +193,7 @@ class ExerciseTests extends AbstractRepositoryTest {
 
   @Test
   @Transactional
-  void Should_createExerciseWithImg_WhenCreateExercise() throws Exception {
+  void Should_createExerciseWithImg_WhenCreateExercise() {
 
     var request = generalExercise().imageFileId(fileId1).videoFileId(fileId1)
         .clearExercisesEquipments()
@@ -228,7 +218,7 @@ class ExerciseTests extends AbstractRepositoryTest {
 
   @Test
   @Transactional
-  void Should_UpdateImg_WhenUpdateRequestCaled() throws Exception {
+  void Should_UpdateImg_WhenUpdateRequestCalled() {
     var request = testDataWithImg(fileId1);
     var account = createTestAccount();
     var file = new S3File(fileId1, "name", MimoType.PNG, 1024L, "key",
@@ -284,8 +274,7 @@ class ExerciseTests extends AbstractRepositoryTest {
 
     var saved = generalExercisesRepository.findById(newExercise.getId()).get();
 
-    assertEquals(request.exercisesEquipments().getFirst().id(),
-        saved.getExerciseEquipments().iterator().next().getId());
+    Assertions.assertEquals(request.exercisesEquipments().getFirst().id(), saved.getExerciseEquipments().iterator().next().getId());
   }
 
   @Test
@@ -305,8 +294,7 @@ class ExerciseTests extends AbstractRepositoryTest {
 
     var saved = generalExercisesRepository.findById(newExercise.getId()).get();
 
-    assertEquals(request.exercisesMetrics().getFirst().id(),
-        saved.getExercisesMetrics().iterator().next().getId());
+    Assertions.assertEquals(request.exercisesMetrics().getFirst().id(), saved.getExercisesMetrics().iterator().next().getId());
   }
 
   private Exercise saveBaseExercise(UserAccount account) {

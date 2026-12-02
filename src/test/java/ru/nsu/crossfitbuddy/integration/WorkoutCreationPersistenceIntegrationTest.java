@@ -2,17 +2,19 @@ package ru.nsu.crossfitbuddy.integration;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.hasItem;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
 import ru.nsu.crossfitbuddy.core.entity.ComplexFormatType;
 
 class WorkoutCreationPersistenceIntegrationTest extends AbstractWorkoutCreationIntegrationTest {
     @Test
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
     @DisplayName("Откат сохранения")
     void rollsBackAggregateWhenSecondExerciseFails() throws Exception {
         var saved = create(request(ComplexFormatType.FOR_TIME), token)

@@ -10,12 +10,9 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.jdbc.AutoConfigureTestDatabase;
-import org.springframework.boot.test.autoconfigure.orm.jpa.DataJpaTest;
 import org.springframework.boot.test.autoconfigure.orm.jpa.TestEntityManager;
 import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.testcontainers.junit.jupiter.Testcontainers;
 
 import ru.nsu.crossfitbuddy.core.entity.AthleteProfile;
 import ru.nsu.crossfitbuddy.core.entity.FitnessLevel;
@@ -32,9 +29,6 @@ import java.util.HashSet;
 import java.util.Set;
 import java.util.UUID;
 
-@DataJpaTest(properties = "spring.jpa.hibernate.ddl-auto=validate", showSql = false)
-@AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
-@Testcontainers
 class ProfilePersistenceTest extends AbstractRepositoryTest {
     @Autowired
     TestEntityManager entities;
