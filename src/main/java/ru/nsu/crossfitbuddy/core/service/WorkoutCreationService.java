@@ -7,9 +7,24 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
+import java.util.ArrayList;
+import java.util.EnumSet;
+import java.util.List;
+import java.util.Set;
+import java.util.UUID;
+import java.util.function.Function;
+import java.util.stream.Collectors;
+
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.validation.annotation.Validated;
+
+import jakarta.persistence.EntityNotFoundException;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotNull;
+import lombok.RequiredArgsConstructor;
+import ru.nsu.crossfitbuddy.core.dto.request.EquipmentValueDTO;
+import ru.nsu.crossfitbuddy.core.dto.request.PropertyValueDTO;
 import ru.nsu.crossfitbuddy.core.dto.workout.OwnWorkoutRequest;
 import ru.nsu.crossfitbuddy.core.dto.workout.WorkoutExerciseRequest;
 import ru.nsu.crossfitbuddy.core.dto.workout.WorkoutFieldError;
@@ -19,11 +34,13 @@ import ru.nsu.crossfitbuddy.core.entity.AthleteWorkout;
 import ru.nsu.crossfitbuddy.core.entity.ComplexFormat;
 import ru.nsu.crossfitbuddy.core.entity.ComplexFormatType;
 import ru.nsu.crossfitbuddy.core.entity.CurrentUser;
+import ru.nsu.crossfitbuddy.core.entity.EquipmentValue;
 import ru.nsu.crossfitbuddy.core.entity.Exercise;
 import ru.nsu.crossfitbuddy.core.entity.SubscriptionStatus;
 import ru.nsu.crossfitbuddy.core.entity.TrainerSubscription;
 import ru.nsu.crossfitbuddy.core.entity.UserRole;
 import ru.nsu.crossfitbuddy.core.entity.Workout;
+import ru.nsu.crossfitbuddy.core.entity.PropertyValue;
 import ru.nsu.crossfitbuddy.core.entity.WorkoutStage;
 import ru.nsu.crossfitbuddy.core.entity.WorkoutStatus;
 import ru.nsu.crossfitbuddy.core.exception.ApiException;
@@ -31,6 +48,11 @@ import ru.nsu.crossfitbuddy.core.exception.WorkoutValidationException;
 import ru.nsu.crossfitbuddy.core.mapper.WorkoutCreationMapper;
 import ru.nsu.crossfitbuddy.core.repository.AthleteWorkoutRepository;
 import ru.nsu.crossfitbuddy.core.repository.TrainerSubscriptionRepository;
+import ru.nsu.crossfitbuddy.core.repository.EquipmentValueRepository;
+import ru.nsu.crossfitbuddy.core.repository.ExerciseEquipmentPropertiesRepository;
+import ru.nsu.crossfitbuddy.core.repository.ExerciseEquipmentRepository;
+import ru.nsu.crossfitbuddy.core.repository.ExerciseMetricRepository;
+import ru.nsu.crossfitbuddy.core.repository.PropertyValueRepository;
 import ru.nsu.crossfitbuddy.core.repository.WorkoutCreationRepository;
 import ru.nsu.crossfitbuddy.core.repository.WorkoutRepository;
 import ru.nsu.crossfitbuddy.core.validation.WorkoutFormatParametersValidator;
@@ -51,7 +73,6 @@ public class WorkoutCreationService {
     private static final Set<WorkoutStatus> EDITABLE_STATUSES =
             EnumSet.of(WorkoutStatus.DRAFT, WorkoutStatus.READY);
 
-    private final WorkoutRepository workoutRepository;
     private final WorkoutCreationRepository workouts;
     private final AthleteWorkoutRepository athleteWorkouts;
     private final WorkoutPolicy policy;
@@ -196,9 +217,10 @@ public class WorkoutCreationService {
         if (!errors.isEmpty()) {
             throw new WorkoutValidationException(errors);
         }
-    }
+      }
 
-    private static WorkoutFieldError unknown(String path, String message) {
-        return new WorkoutFieldError(path, "UNKNOWN_REFERENCE", message);
-    }
+  private static WorkoutFieldError unknown(String path, String message) {
+    return new WorkoutFieldError(path, "UNKNOWN_REFERENCE", message);
+  }
+
 }

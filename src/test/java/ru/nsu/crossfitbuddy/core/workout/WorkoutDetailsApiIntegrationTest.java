@@ -104,11 +104,10 @@ class WorkoutDetailsApiIntegrationTest extends AbstractIntegrationTest {
             em.persist(round);
 
             var roundExercise = RoundExercise.builder()
-                    .round(round).exercise(burpee).position(1)
-                    .repetitions(10)
-                    .weightKg(new BigDecimal("60.00"))
-                    .notes("Без прыжка")
-                    .build();
+                .round(round).exercise(burpee).position(1)
+                .repetitions(10)
+                .notes("Без прыжка")
+                .build();
             em.persist(roundExercise);
 
             em.persist(WorkoutMaterial.builder()
@@ -158,8 +157,7 @@ class WorkoutDetailsApiIntegrationTest extends AbstractIntegrationTest {
         assertThat(exerciseJson.path("name").asText()).isEqualTo("Приседания");
         assertThat(exerciseJson.path("position").asInt()).isEqualTo(1);
         assertThat(exerciseJson.path("repetitions").asInt()).isEqualTo(10);
-        assertThat(exerciseJson.path("weightKg").decimalValue())
-                .isEqualByComparingTo("60.00");
+        
         assertThat(exerciseJson.path("notes").asText()).isEqualTo("Без прыжка");
 
         // Then (materials)
