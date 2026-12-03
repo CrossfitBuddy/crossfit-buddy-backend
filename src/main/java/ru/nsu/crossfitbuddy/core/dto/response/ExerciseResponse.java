@@ -8,9 +8,5 @@ public record ExerciseResponse(
     String name,
     int position,
     Integer repetitions,
-    BigDecimal weightKg,
-    Integer durationSeconds,
-    Integer distanceMeters,
-    Integer heightCm,
-    String notes
-){}
+    String notes) {
+}
