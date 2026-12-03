@@ -23,17 +23,36 @@ import java.util.UUID;
 @Component
 public class WorkoutCreationMapper {
     public Workout toEntity(UUID owner, OwnWorkoutRequest request, Map<Integer, WorkoutStage> stages,
-        Map<ComplexFormatType, ComplexFormat> formats, Map<UUID, Exercise> exercises) {
+                            Map<ComplexFormatType, ComplexFormat> formats, Map<UUID, Exercise> exercises) {
         var workout = Workout.builder()
             .title(request.name()).description(request.description()).coach(request.coach())
             .datetime(request.datetime()).durationSeconds(request.durationSeconds())
             .createdBy(owner).type(WorkoutType.OWN).status(WorkoutStatus.READY).build();
+
+        addComplexes(workout, request, stages, formats, exercises);
+        return workout;
+    }
+
+    public void updateEntity(Workout workout, OwnWorkoutRequest request, Map<Integer, WorkoutStage> stages,
+                             Map<ComplexFormatType, ComplexFormat> formats, Map<UUID, Exercise> exercises) {
+        workout.setTitle(request.name());
+        workout.setDescription(request.description());
+        workout.setDatetime(request.datetime());
+        workout.setDurationSeconds(request.durationSeconds());
+        workout.setCoach(request.coach());
+
+        workout.getComplexes().clear();
+
+        addComplexes(workout, request, stages, formats, exercises);
+    }
+
+    private void addComplexes(Workout workout, OwnWorkoutRequest request, Map<Integer, WorkoutStage> stages,
+                              Map<ComplexFormatType, ComplexFormat> formats, Map<UUID, Exercise> exercises) {
         for (var stage : request.stages()) {
             var complex = toComplex(stage, workout.getComplexes().size() + 1,
-                stages.get(stage.workoutStageId()), formats.get(stage.format()), exercises);
+                    stages.get(stage.workoutStageId()), formats.get(stage.format()), exercises);
             workout.addComplex(complex);
         }
-        return workout;
     }
 
     private Complex toComplex(WorkoutStageRequest request, int position, WorkoutStage stage,

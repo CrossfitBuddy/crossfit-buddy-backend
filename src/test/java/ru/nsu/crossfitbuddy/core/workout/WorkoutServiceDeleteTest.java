@@ -117,7 +117,7 @@ class WorkoutServiceDeleteTest {
         var w = workout(OWNER_ID, WorkoutType.SHARED, status);
         visible(w);
         assertError(() -> service.delete(WORKOUT_ID, user(OTHER_ID, UserRole.ATHLETE), true),
-                HttpStatus.FORBIDDEN, "WORKOUT_DELETE_FORBIDDEN");
+                HttpStatus.FORBIDDEN, "WORKOUT_MODIFICATION_FORBIDDEN");
         assertRefreshCalled(w);
         verify(workoutRepository, never()).delete(any());
     }
@@ -128,7 +128,7 @@ class WorkoutServiceDeleteTest {
         var w = workout(OWNER_ID, WorkoutType.SHARED, status);
         visible(w);
         assertError(() -> service.delete(WORKOUT_ID, user(OTHER_ID, UserRole.ADMIN), true),
-                HttpStatus.FORBIDDEN, "WORKOUT_DELETE_FORBIDDEN");
+                HttpStatus.FORBIDDEN, "WORKOUT_MODIFICATION_FORBIDDEN");
         assertRefreshCalled(w);
         verify(workoutRepository, never()).delete(any());
     }
@@ -148,7 +148,7 @@ class WorkoutServiceDeleteTest {
         var w = workout(OWNER_ID, WorkoutType.ASSIGNED, WorkoutStatus.READY);
         visible(w);
         assertError(() -> service.delete(WORKOUT_ID, user(OWNER_ID, UserRole.TRAINER), false),
-                HttpStatus.FORBIDDEN, "WORKOUT_DELETE_FORBIDDEN");
+                HttpStatus.FORBIDDEN, "WORKOUT_MODIFICATION_FORBIDDEN");
         assertRefreshCalled(w);
         verify(workoutRepository, never()).delete(any());
     }
