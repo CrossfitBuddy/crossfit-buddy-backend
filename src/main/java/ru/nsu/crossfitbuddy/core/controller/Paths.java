@@ -9,6 +9,16 @@ public final class Paths {
     public static final String WORKOUTS = "/v1/workouts";
     public static final String WORKOUTS_BY_ID = "/{id}";
 
+    // trainers and subscriptions
+    public static final String TRAINERS = "/v1/trainers";
+    public static final String TRAINERS_BY_ID_SUBSCRIPTIONS = "/{trainerId}/subscriptions";
+    public static final String TRAINER_SUBSCRIPTIONS = "/v1/trainer-subscriptions";
+    public static final String TRAINER_SUBSCRIPTIONS_INCOMING = "/incoming";
+    public static final String TRAINER_SUBSCRIPTIONS_ACTIVE = "/active";
+    public static final String TRAINER_SUBSCRIPTIONS_BY_ID = "/{subscriptionId}";
+    public static final String TRAINER_SUBSCRIPTIONS_ACCEPT = TRAINER_SUBSCRIPTIONS_BY_ID + "/accept";
+    public static final String TRAINER_SUBSCRIPTIONS_REJECT = TRAINER_SUBSCRIPTIONS_BY_ID + "/reject";
+
     // complex
     public static final String COMPLEX = "/v1/complex";
     public static final String COMPLEX_FORMATS = "/formats";
