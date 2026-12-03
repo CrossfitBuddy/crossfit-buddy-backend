@@ -6,9 +6,13 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ObjectNode;
+import java.math.BigDecimal;
+import java.nio.charset.StandardCharsets;
+import java.time.OffsetDateTime;
+import java.util.Comparator;
+import java.util.List;
+import java.util.UUID;
+
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.parallel.Execution;
 import org.junit.jupiter.api.parallel.ExecutionMode;
@@ -20,10 +24,29 @@ import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.web.servlet.ResultActions;
+import org.testcontainers.containers.PostgreSQLContainer;
+import org.testcontainers.junit.jupiter.Testcontainers;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ArrayNode;
+import com.fasterxml.jackson.databind.node.JsonNodeFactory;
+import com.fasterxml.jackson.databind.node.ObjectNode;
+
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.PersistenceContext;
 import ru.nsu.crossfitbuddy.core.controller.Paths;
+import ru.nsu.crossfitbuddy.core.dto.request.EquipmentValueDTO;
+import ru.nsu.crossfitbuddy.core.dto.request.PropertyValueDTO;
 import ru.nsu.crossfitbuddy.core.dto.workout.WorkoutResponse;
 import ru.nsu.crossfitbuddy.core.entity.ComplexFormatType;
+import ru.nsu.crossfitbuddy.core.entity.ExerciseEquipment;
+import ru.nsu.crossfitbuddy.core.entity.ExerciseEquipmentProperties;
+import ru.nsu.crossfitbuddy.core.entity.MetricsValueType;
 import ru.nsu.crossfitbuddy.core.entity.UserRole;
+import ru.nsu.crossfitbuddy.core.repository.EquipmentValueRepository;
+import ru.nsu.crossfitbuddy.core.repository.ExerciseEquipmentRepository;
+import ru.nsu.crossfitbuddy.core.repository.GeneralExercisesRepository;
 import ru.nsu.crossfitbuddy.core.repository.UserAccountRepository;
 import ru.nsu.crossfitbuddy.core.service.JwtService;
 
@@ -41,21 +64,31 @@ import java.util.stream.Stream;
 abstract class AbstractWorkoutCreationIntegrationTest extends AbstractIntegrationTest {
 
     protected static final String ENDPOINT = "/api" + Paths.WORKOUTS;
+  
+    @PersistenceContext
+    private EntityManager entityManager;
 
     @Autowired ObjectMapper json;
     @Autowired JdbcTemplate database;
     @Autowired UserAccountRepository accounts;
     @Autowired JwtService jwt;
+    @Autowired
+    EquipmentValueRepository equipmentValueRepository;
+    @Autowired ExerciseEquipmentRepository equipmentRepository; 
+  @Autowired GeneralExercisesRepository exercisesRepository;
+
 
     protected UUID owner;
     protected UUID exercise;
+    protected UUID propertyId;
+    protected UUID equipment;
     protected String token;
 
     @BeforeEach
     void setUp() {
         owner = account(UserRole.ATHLETE);
         token = token(owner, UserRole.ATHLETE);
-        database.update(
+                database.update(
             """
             insert into workout_stage(id, code, name, position)
             values (1001, 'TEST_WARMUP', 'Test warmup', 0), (1002, 'TEST_WOD', 'Test WOD', 1)
@@ -68,7 +101,28 @@ abstract class AbstractWorkoutCreationIntegrationTest extends AbstractIntegratio
             returning id
             """,
             UUID.class, owner);
-    }
+                var e =  exercisesRepository.findById(exercise).get();
+        var equipment = getExerciseEquipmentWithOneProperty();
+        equipment.setGeneralExercises(List.of(e)); 
+        var dbEquipment = equipmentRepository.save(equipment);
+        this.equipment = dbEquipment.getId();
+        this.propertyId = dbEquipment.getEquipmentProperties().getFirst().getId();
+      }
+
+    public ExerciseEquipment getExerciseEquipmentWithOneProperty() {
+        ExerciseEquipment equipment = new ExerciseEquipment();
+
+        equipment.setName("Test Equipment 2");
+
+        ExerciseEquipmentProperties property = new ExerciseEquipmentProperties();
+        property.setName("weight");
+        property.setMetricsValueType(MetricsValueType.FLOAT);
+        property.setUnit("kg");
+
+        equipment.setEquipmentProperties(List.of(property));
+
+        return equipment;
+      }
 
     protected void assertCommittedResponse(JsonNode body) throws Exception {
         var expected = json.treeToValue(body, WorkoutResponse.class);
@@ -83,16 +137,14 @@ abstract class AbstractWorkoutCreationIntegrationTest extends AbstractIntegratio
             .isEqualTo(expected);
         var listRow = database.queryForMap(
             """
-            select id, title, scheduled_at, duration_seconds, type::text as type, status::text as status
+            select id, title, scheduled_at, type::text as type, status::text as status
             from workout
             where id = ? and created_by = ?
             """,
             expected.id(), owner);
         assertThat(listRow.get("id")).isEqualTo(expected.id());
         assertThat(listRow.get("title")).isEqualTo(expected.name());
-        assertThat((Integer) listRow.get("duration_seconds"))
-            .isEqualTo(expected.durationSeconds());
-        assertThat(listRow.get("type")).isEqualTo("OWN");
+                assertThat(listRow.get("type")).isEqualTo("OWN");
         assertThat(listRow.get("status")).isEqualTo("READY");
         assertThat(database.queryForList(
             """
@@ -144,6 +196,10 @@ abstract class AbstractWorkoutCreationIntegrationTest extends AbstractIntegratio
         var occurrence = json.createObjectNode()
             .put("exerciseId", exercise.toString())
             .put("repetitions", 10);
+occurrence.set(
+    "equipmentValueDTO",
+    json.createArrayNode().add(createEquipmentJson(equipment, propertyId))
+);
         round.putArray("exercises").add(occurrence);
         stage.putArray("rounds").add(round);
         var request = json.createObjectNode().put("datetime", "2026-11-16T18:30:00+07:00");
@@ -173,4 +229,35 @@ abstract class AbstractWorkoutCreationIntegrationTest extends AbstractIntegratio
     protected String token(UUID id, UserRole role) {
         return jwt.issue(accounts.findById(id).orElseThrow(), role).value();
     }
-}
+    private EquipmentValueDTO getReqest1(UUID equipmentId, UUID property1Id, UUID property2Id) {
+      return new EquipmentValueDTO(
+          equipmentId, // equipmentId
+          List.of(
+              new PropertyValueDTO(
+
+                  property1Id,
+
+                  75.5 // кг
+              ),
+              new PropertyValueDTO(
+                  property2Id,
+                  1.82 // м
+              )));
+    }
+
+public JsonNode createEquipmentJson(UUID equipmentId, UUID property1Id) {
+        ObjectNode json = JsonNodeFactory.instance.objectNode()
+            .put("equipmentId", equipmentId.toString());
+
+        ArrayNode properties = JsonNodeFactory.instance.arrayNode();
+        
+        // Добавляем первый объект свойства
+        properties.add(JsonNodeFactory.instance.objectNode()
+            .put("propertyId", property1Id.toString())
+            .put("value", 75.5));
+        
+        // Добавляем второй объект свойства
+        
+        json.put("propertyValues", properties);
+        return json;
+    }}

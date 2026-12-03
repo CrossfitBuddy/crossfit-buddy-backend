@@ -18,6 +18,8 @@ import org.springframework.transaction.annotation.Transactional;
 import jakarta.persistence.EntityNotFoundException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import ru.nsu.crossfitbuddy.core.dto.request.EquipmentValueDTO;
+import ru.nsu.crossfitbuddy.core.dto.request.PropertyValueDTO;
 import ru.nsu.crossfitbuddy.core.dto.request.exercises.EquipmentPropertiesRequest;
 import ru.nsu.crossfitbuddy.core.dto.request.exercises.ExerciseEquipmentRequest;
 import ru.nsu.crossfitbuddy.core.dto.request.exercises.ExercisesMetricsRequest;
@@ -26,11 +28,13 @@ import ru.nsu.crossfitbuddy.core.dto.response.exercises.ExerciseEquipmentRespons
 import ru.nsu.crossfitbuddy.core.dto.response.exercises.ExercisesMetricsResponse;
 import ru.nsu.crossfitbuddy.core.dto.response.exercises.GeneralExerciseResponse;
 import ru.nsu.crossfitbuddy.core.entity.CurrentUser;
+import ru.nsu.crossfitbuddy.core.entity.EquipmentValue;
 import ru.nsu.crossfitbuddy.core.entity.Exercise;
 import ru.nsu.crossfitbuddy.core.entity.ExerciseCategory;
 import ru.nsu.crossfitbuddy.core.entity.ExerciseEquipment;
 import ru.nsu.crossfitbuddy.core.entity.ExerciseEquipmentProperties;
 import ru.nsu.crossfitbuddy.core.entity.ExercisesMetrics;
+import ru.nsu.crossfitbuddy.core.entity.PropertyValue;
 import ru.nsu.crossfitbuddy.core.entity.S3File;
 import ru.nsu.crossfitbuddy.core.exception.exercises.DuplicateEquipmentsNameExeption;
 import ru.nsu.crossfitbuddy.core.exception.exercises.DuplicateMetricsNameExeption;
@@ -38,9 +42,12 @@ import ru.nsu.crossfitbuddy.core.exception.exercises.DuplicatePropertiesNameExce
 import ru.nsu.crossfitbuddy.core.mapper.ExerciseEquipmentMapper;
 import ru.nsu.crossfitbuddy.core.mapper.ExercisesMetricsMapper;
 import ru.nsu.crossfitbuddy.core.mapper.GeneralExerciseMapper;
+import ru.nsu.crossfitbuddy.core.repository.EquipmentValueRepository;
+import ru.nsu.crossfitbuddy.core.repository.ExerciseEquipmentPropertiesRepository;
 import ru.nsu.crossfitbuddy.core.repository.ExerciseEquipmentRepository;
 import ru.nsu.crossfitbuddy.core.repository.ExerciseMetricRepository;
 import ru.nsu.crossfitbuddy.core.repository.GeneralExercisesRepository;
+import ru.nsu.crossfitbuddy.core.repository.PropertyValueRepository;
 import ru.nsu.crossfitbuddy.core.specification.ExerciseSpecification;
 
 @Service
@@ -52,10 +59,12 @@ public class GeneralExercisesService {
   private final GeneralExercisesRepository generalExercisesRepository;
   private final ExerciseEquipmentRepository exerciseEquipmentRepository;
   private final ExerciseMetricRepository exerciseMetricRepository;
+  private final ExerciseEquipmentPropertiesRepository propertiesRepository;
 
   private final GeneralExerciseMapper generalExerciseMapper;
   private final ExerciseEquipmentMapper exerciseEquipmentMapper;
   private final ExercisesMetricsMapper exercisesMetricsMapper;
+  private final ExerciseEquipmentMapper equipmentMapper;
 
   private final S3FilesService s3FilesService;
 
@@ -103,22 +112,24 @@ public class GeneralExercisesService {
 
   @Transactional(readOnly = true)
   public List<ExerciseEquipmentResponse> getAllEquipments() {
-    return exerciseEquipmentMapper.toResponseList(exerciseEquipmentRepository.findAll());
+    return exerciseEquipmentMapper
+        .toResponseList(new HashSet<ExerciseEquipment>(exerciseEquipmentRepository.findAll()));
 
   }
 
   @Transactional(readOnly = true)
-  public List<GeneralExerciseResponse> getExercisesCatalog(String searchName, ExerciseCategory category, UUID equipmentId) {
+  public List<GeneralExerciseResponse> getExercisesCatalog(String searchName,
+      ExerciseCategory category, UUID equipmentId) {
     Specification<Exercise> spec = Specification.allOf(
-            ExerciseSpecification.hasNameLike(searchName),
-            ExerciseSpecification.hasCategory(category),
-            ExerciseSpecification.hasEquipment(equipmentId)
-    );
+        ExerciseSpecification.hasNameLike(searchName),
+        ExerciseSpecification.hasCategory(category),
+        ExerciseSpecification.hasEquipment(equipmentId));
 
     Sort sort = Sort.by(Sort.Direction.ASC, "name");
 
     Specification<Exercise> distinctSpec = (root, query, cb) -> {
-      if (query != null) query.distinct(true);
+      if (query != null)
+        query.distinct(true);
       return spec.toPredicate(root, query, cb);
     };
 
@@ -129,7 +140,8 @@ public class GeneralExercisesService {
   @Transactional(readOnly = true)
   public GeneralExerciseResponse getExerciseDetails(UUID id) {
     Exercise exercise = generalExercisesRepository.findByIdWithDetails(id)
-            .orElseThrow(() -> new jakarta.persistence.EntityNotFoundException("Упражнение с id " + id + " не найдено"));
+        .orElseThrow(() -> new jakarta.persistence.EntityNotFoundException(
+            "Упражнение с id " + id + " не найдено"));
     return generalExerciseMapper.toResponse(exercise);
   }
 
@@ -153,6 +165,13 @@ public class GeneralExercisesService {
     exercise.setImage(getMedia(request.imageFileId()));
     exercise.setVideo(getMedia(request.videoFileId()));
     exercise.setUpdatedAt(Instant.now());
+  }
+
+  public List<ExerciseEquipmentResponse> getEquipmentsById(UUID id) {
+    var exercise = generalExercisesRepository.findById(id)
+        .orElseThrow(() -> new EntityNotFoundException());
+    var equipments = exercise.getExerciseEquipments();
+    return equipmentMapper.toResponseList(equipments);
   }
 
   private void createExerciseData(Exercise exercise, GeneralExerciseRequest request,
@@ -198,7 +217,8 @@ public class GeneralExercisesService {
                         + equipment.id() + " не найдено"));
             dbEquipment.getEquipmentProperties().clear();
             updateEquipmentsData(dbEquipment, equipment);
-            if (exercise.getExerciseEquipments().stream().noneMatch(m -> m.getId() == dbEquipment.getId())) {
+            if (exercise.getExerciseEquipments().stream()
+                .noneMatch(m -> m.getId() == dbEquipment.getId())) {
               exercise.getExerciseEquipments().add(dbEquipment);
             }
 
@@ -209,7 +229,8 @@ public class GeneralExercisesService {
         });
   }
 
-  private void updateExerciseMetrics(Exercise exercise, List<ExercisesMetricsRequest> exercisesMetricsRequests) {
+  private void updateExerciseMetrics(Exercise exercise,
+      List<ExercisesMetricsRequest> exercisesMetricsRequests) {
     if (exercisesMetricsRequests == null) {
       return;
     }
@@ -217,11 +238,12 @@ public class GeneralExercisesService {
     exercisesMetricsRequests.forEach(request -> {
       if (request.id() != null) {
         var dbMetric = exerciseMetricRepository.findById(request.id())
-                .orElseThrow(() -> new EntityNotFoundException("Метрика не найдена"));
+            .orElseThrow(() -> new EntityNotFoundException("Метрика не найдена"));
 
         exercisesMetricsMapper.updateEntityFromRequest(request, dbMetric);
 
-        if (exercise.getExercisesMetrics().stream().noneMatch(m -> m.getId().equals(dbMetric.getId()))) {
+        if (exercise.getExercisesMetrics().stream()
+            .noneMatch(m -> m.getId().equals(dbMetric.getId()))) {
           exercise.getExercisesMetrics().add(dbMetric);
         }
         return;
@@ -242,15 +264,15 @@ public class GeneralExercisesService {
   }
 
   private void removeExscessEquipments(Exercise exercise, List<ExerciseEquipmentRequest> request) {
-      var newEquipmentId = new HashSet<>();
-      for (ExerciseEquipmentRequest exerciseEquipmentRequest : request) {
-          UUID id = exerciseEquipmentRequest.id();
-          if (id != null) {
-              newEquipmentId.add(id);
-          }
+    var newEquipmentId = new HashSet<>();
+    for (ExerciseEquipmentRequest exerciseEquipmentRequest : request) {
+      UUID id = exerciseEquipmentRequest.id();
+      if (id != null) {
+        newEquipmentId.add(id);
       }
+    }
 
-      exercise.getExerciseEquipments()
+    exercise.getExerciseEquipments()
         .removeIf(metric -> !newEquipmentId.contains(metric.getId()));
 
   }
@@ -263,7 +285,7 @@ public class GeneralExercisesService {
     return requests.stream().map(request -> {
       if (request.id() != null) {
         return exerciseMetricRepository.findById(request.id())
-                .orElseThrow(() -> new EntityNotFoundException("Метрика не найдена"));
+            .orElseThrow(() -> new EntityNotFoundException("Метрика не найдена"));
       }
       return exercisesMetricsMapper.toEntity(request);
     }).collect(java.util.stream.Collectors.toSet());
@@ -277,7 +299,8 @@ public class GeneralExercisesService {
     return requests.stream().map(equipment -> {
       if (equipment.id() != null) {
         return exerciseEquipmentRepository.findById(equipment.id())
-                .orElseThrow(() -> new EntityNotFoundException("Оборудование с id: " + equipment.id() + " не найдено"));
+            .orElseThrow(() -> new EntityNotFoundException(
+                "Оборудование с id: " + equipment.id() + " не найдено"));
       }
       var dbEquipment = new ExerciseEquipment();
       return setEquipmentsData(dbEquipment, equipment);
@@ -285,7 +308,7 @@ public class GeneralExercisesService {
   }
 
   private void updateEquipmentsData(ExerciseEquipment equipment,
-                                    ExerciseEquipmentRequest request) {
+      ExerciseEquipmentRequest request) {
 
     var properties = prepareEquipmentData(equipment, request);
     equipment.getEquipmentProperties().addAll(properties);
@@ -386,4 +409,5 @@ public class GeneralExercisesService {
     return !duplicateName.isEmpty();
 
   }
+
 }
