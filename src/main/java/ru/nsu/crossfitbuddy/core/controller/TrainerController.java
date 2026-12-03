@@ -36,19 +36,32 @@ public class TrainerController {
 
     @GetMapping
     @ActiveRoleIn(UserRole.ATHLETE)
-    @Operation(summary = "Найти тренера",
-        description = "Ищет доступных тренеров по имени и описанию профиля.")
-    @ApiResponse(responseCode = "200", description = "Страница найденных тренеров")
+    @Operation(
+        summary = "Найти тренера",
+        description = "Ищет доступных тренеров "
+            + "по имени и описанию профиля."
+    )
+    @ApiResponse(
+        responseCode = "200",
+        description = "Страница найденных тренеров"
+    )
     public ResponseEntity<TrainerSearchResponse> search(
         @Parameter(hidden = true)
-        @AuthenticationPrincipal CurrentUser currentUser,
+        @AuthenticationPrincipal
+        CurrentUser currentUser,
+
         @Size(max = 200, message = "q должен содержать не больше 200 символов")
-        @RequestParam(required = false) String q,
+        @RequestParam(required = false)
+        String q,
+
         @Min(value = 0, message = "page должен быть неотрицательным")
-        @RequestParam(defaultValue = "0") int page,
+        @RequestParam(defaultValue = "0")
+        int page,
+
         @Min(value = 1, message = "size должен быть не меньше 1")
         @Max(value = 100, message = "size должен быть не больше 100")
-        @RequestParam(defaultValue = "20") int size
+        @RequestParam(defaultValue = "20")
+        int size
     ) {
         return ResponseEntity.ok()
             .cacheControl(CacheControl.noStore())
@@ -57,15 +70,31 @@ public class TrainerController {
 
     @PostMapping(Paths.TRAINERS_BY_ID_SUBSCRIPTIONS)
     @ActiveRoleIn(UserRole.ATHLETE)
-    @Operation(summary = "Отправить запрос тренеру",
-        description = "Создаёт запрос или повторно открывает отклонённую/завершённую подписку.")
-    @ApiResponse(responseCode = "201", description = "Запрос создан")
-    @ApiResponse(responseCode = "404", description = "Тренер не найден")
-    @ApiResponse(responseCode = "409", description = "Запрос уже ожидает ответа или подписка активна")
+    @Operation(
+        summary = "Отправить запрос тренеру",
+        description = "Создаёт запрос или повторно открывает "
+            + "отклонённую/завершённую подписку."
+    )
+    @ApiResponse(
+        responseCode = "201",
+        description = "Запрос создан"
+    )
+    @ApiResponse(
+        responseCode = "404",
+        description = "Тренер не найден"
+    )
+    @ApiResponse(
+        responseCode = "409",
+        description = "Запрос уже ожидает ответа "
+            + "или подписка активна"
+    )
     public ResponseEntity<TrainerSubscriptionResponse> requestSubscription(
         @Parameter(hidden = true)
-        @AuthenticationPrincipal CurrentUser currentUser,
-        @PathVariable UUID trainerId
+        @AuthenticationPrincipal
+        CurrentUser currentUser,
+
+        @PathVariable
+        UUID trainerId
     ) {
         return ResponseEntity.status(HttpStatus.CREATED)
             .cacheControl(CacheControl.noStore())

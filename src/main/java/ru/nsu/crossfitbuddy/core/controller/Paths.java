@@ -16,8 +16,10 @@ public final class Paths {
     public static final String TRAINER_SUBSCRIPTIONS_INCOMING = "/incoming";
     public static final String TRAINER_SUBSCRIPTIONS_ACTIVE = "/active";
     public static final String TRAINER_SUBSCRIPTIONS_BY_ID = "/{subscriptionId}";
-    public static final String TRAINER_SUBSCRIPTIONS_ACCEPT = TRAINER_SUBSCRIPTIONS_BY_ID + "/accept";
-    public static final String TRAINER_SUBSCRIPTIONS_REJECT = TRAINER_SUBSCRIPTIONS_BY_ID + "/reject";
+    public static final String TRAINER_SUBSCRIPTIONS_ACCEPT =
+        TRAINER_SUBSCRIPTIONS_BY_ID + "/accept";
+    public static final String TRAINER_SUBSCRIPTIONS_REJECT =
+        TRAINER_SUBSCRIPTIONS_BY_ID + "/reject";
 
     // complex
     public static final String COMPLEX = "/v1/complex";

@@ -7,16 +7,19 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
-import java.util.Optional;
 import ru.nsu.crossfitbuddy.core.entity.UserProfile;
 import ru.nsu.crossfitbuddy.core.entity.UserRole;
 
+import java.util.Optional;
 import java.util.UUID;
 
 public interface UserProfileRepository extends JpaRepository<UserProfile, UUID> {
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select profile from UserProfile profile where profile.id = :id")
-    Optional<UserProfile> findForUpdate(@Param("id") UUID id);
+    Optional<UserProfile> findForUpdate(
+        @Param("id")
+        UUID id
+    );
 
     @Query(value = """
         select profile
@@ -32,7 +35,10 @@ public interface UserProfileRepository extends JpaRepository<UserProfile, UUID> 
           )
           and (
               :pattern is null
-              or lower(concat(coalesce(profile.firstName, ''), concat(' ', coalesce(profile.lastName, ''))))
+              or lower(concat(
+                  coalesce(profile.firstName, ''),
+                  concat(' ', coalesce(profile.lastName, ''))
+              ))
                   like :pattern escape '\\'
               or lower(coalesce(profile.legacyDisplayName, '')) like :pattern escape '\\'
               or lower(coalesce(profile.about, '')) like :pattern escape '\\'
@@ -55,14 +61,22 @@ public interface UserProfileRepository extends JpaRepository<UserProfile, UUID> 
           )
           and (
               :pattern is null
-              or lower(concat(coalesce(profile.firstName, ''), concat(' ', coalesce(profile.lastName, ''))))
+              or lower(concat(
+                  coalesce(profile.firstName, ''),
+                  concat(' ', coalesce(profile.lastName, ''))
+              ))
                   like :pattern escape '\\'
               or lower(coalesce(profile.legacyDisplayName, '')) like :pattern escape '\\'
               or lower(coalesce(profile.about, '')) like :pattern escape '\\'
           )
         """)
     Page<UserProfile> searchTrainers(
-        @Param("pattern") String pattern,
-        @Param("trainerRole") UserRole trainerRole,
-        Pageable pageable);
+        @Param("pattern")
+        String pattern,
+
+        @Param("trainerRole")
+        UserRole trainerRole,
+
+        Pageable pageable
+    );
 }

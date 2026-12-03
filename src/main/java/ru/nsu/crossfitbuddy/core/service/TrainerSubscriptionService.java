@@ -37,7 +37,12 @@ public class TrainerSubscriptionService {
     private final UserProfileRepository userProfileRepository;
 
     @Transactional(readOnly = true)
-    public TrainerSearchResponse searchTrainers(CurrentUser currentUser, String query, int page, int size) {
+    public TrainerSearchResponse searchTrainers(
+        CurrentUser currentUser,
+        String query,
+        int page,
+        int size
+    ) {
         var profiles = userProfileRepository.searchTrainers(
             searchPattern(query),
             UserRole.TRAINER,
@@ -60,43 +65,66 @@ public class TrainerSubscriptionService {
                 statuses.get(profile.getId())
             ))
             .toList();
-        return new TrainerSearchResponse(items, profiles.getNumber(), profiles.getSize(),
-            profiles.getTotalElements(), profiles.getTotalPages());
+        return new TrainerSearchResponse(
+            items,
+            profiles.getNumber(),
+            profiles.getSize(),
+            profiles.getTotalElements(),
+            profiles.getTotalPages()
+        );
     }
 
     @Transactional
-    public TrainerSubscriptionResponse requestSubscription(CurrentUser currentUser, UUID trainerId) {
+    public TrainerSubscriptionResponse requestSubscription(
+        CurrentUser currentUser,
+        UUID trainerId
+    ) {
         var athlete = userAccountRepository.findEnabledByIdForUpdate(currentUser.id())
             .orElseThrow(() -> new AccessDeniedException("Account unavailable"));
         var trainer = userAccountRepository.findByIdAndDeletedFalseAndEnabledTrue(trainerId)
             .filter(account -> account.getRoles().contains(UserRole.TRAINER))
             .orElseThrow(TrainerSubscriptionService::trainerNotFound);
 
-        var subscription = subscriptionRepository.findByAthleteAndTrainer(athlete.getId(), trainerId)
+        var subscription = subscriptionRepository
+            .findByAthleteAndTrainer(athlete.getId(), trainerId)
             .map(TrainerSubscriptionService::repeatRequest)
-            .orElseGet(() -> subscriptionRepository.save(TrainerSubscription.builder()
-                .athlete(athlete)
-                .trainer(trainer)
-                .build()));
+            .orElseGet(() -> subscriptionRepository.save(
+                TrainerSubscription.builder()
+                    .athlete(athlete)
+                    .trainer(trainer)
+                    .build()
+            ));
         subscriptionRepository.flush();
         return toResponse(subscription, loadProfiles(subscription));
     }
 
     @Transactional(readOnly = true)
-    public TrainerSubscriptionListResponse incoming(CurrentUser currentUser, int page, int size) {
+    public TrainerSubscriptionListResponse incoming(
+        CurrentUser currentUser,
+        int page,
+        int size
+    ) {
         return list(currentUser.id(), SubscriptionStatus.PENDING, page, size);
     }
 
     @Transactional(readOnly = true)
-    public TrainerSubscriptionListResponse activeSubscribers(CurrentUser currentUser, int page, int size) {
+    public TrainerSubscriptionListResponse activeSubscribers(
+        CurrentUser currentUser,
+        int page,
+        int size
+    ) {
         return list(currentUser.id(), SubscriptionStatus.ACTIVE, page, size);
     }
 
     @Transactional
     public TrainerSubscriptionResponse accept(CurrentUser currentUser, UUID subscriptionId) {
         var subscription = findForTrainer(currentUser.id(), subscriptionId);
-        requireStatus(subscription, SubscriptionStatus.PENDING, "SUBSCRIPTION_NOT_PENDING",
-            "Only a pending subscription request can be accepted.");
+        requireStatus(
+            subscription,
+            SubscriptionStatus.PENDING,
+            "SUBSCRIPTION_NOT_PENDING",
+            "Only a pending subscription request can be accepted."
+        );
         subscription.changeStatus(SubscriptionStatus.ACTIVE);
         return flushAndMap(subscription);
     }
@@ -104,8 +132,12 @@ public class TrainerSubscriptionService {
     @Transactional
     public TrainerSubscriptionResponse reject(CurrentUser currentUser, UUID subscriptionId) {
         var subscription = findForTrainer(currentUser.id(), subscriptionId);
-        requireStatus(subscription, SubscriptionStatus.PENDING, "SUBSCRIPTION_NOT_PENDING",
-            "Only a pending subscription request can be rejected.");
+        requireStatus(
+            subscription,
+            SubscriptionStatus.PENDING,
+            "SUBSCRIPTION_NOT_PENDING",
+            "Only a pending subscription request can be rejected."
+        );
         subscription.changeStatus(SubscriptionStatus.REJECTED);
         return flushAndMap(subscription);
     }
@@ -123,8 +155,12 @@ public class TrainerSubscriptionService {
         if (!ownsSubscription) {
             throw subscriptionNotFound();
         }
-        requireStatus(subscription, SubscriptionStatus.ACTIVE, "SUBSCRIPTION_NOT_ACTIVE",
-            "Only an active subscription can be terminated.");
+        requireStatus(
+            subscription,
+            SubscriptionStatus.ACTIVE,
+            "SUBSCRIPTION_NOT_ACTIVE",
+            "Only an active subscription can be terminated."
+        );
         subscription.changeStatus(SubscriptionStatus.CANCELLED);
         subscriptionRepository.flush();
     }
@@ -135,12 +171,16 @@ public class TrainerSubscriptionService {
                 subscription.changeStatus(SubscriptionStatus.PENDING);
                 yield subscription;
             }
-            case PENDING -> throw new ApiException(HttpStatus.CONFLICT,
+            case PENDING -> throw new ApiException(
+                HttpStatus.CONFLICT,
                 "SUBSCRIPTION_ALREADY_PENDING",
-                "A subscription request is already pending for this trainer.");
-            case ACTIVE -> throw new ApiException(HttpStatus.CONFLICT,
+                "A subscription request is already pending for this trainer."
+            );
+            case ACTIVE -> throw new ApiException(
+                HttpStatus.CONFLICT,
                 "SUBSCRIPTION_ALREADY_ACTIVE",
-                "The athlete already has an active subscription to this trainer.");
+                "The athlete already has an active subscription to this trainer."
+            );
         };
     }
 
@@ -160,8 +200,13 @@ public class TrainerSubscriptionService {
         var items = subscriptions.stream()
             .map(subscription -> toResponse(subscription, profiles))
             .toList();
-        return new TrainerSubscriptionListResponse(items, subscriptions.getNumber(),
-            subscriptions.getSize(), subscriptions.getTotalElements(), subscriptions.getTotalPages());
+        return new TrainerSubscriptionListResponse(
+            items,
+            subscriptions.getNumber(),
+            subscriptions.getSize(),
+            subscriptions.getTotalElements(),
+            subscriptions.getTotalPages()
+        );
     }
 
     private TrainerSubscription findForTrainer(UUID trainerId, UUID subscriptionId) {
@@ -204,13 +249,23 @@ public class TrainerSubscriptionService {
         );
     }
 
-    private SubscriptionPartyResponse toParty(UUID accountId, Map<UUID, UserProfile> profiles) {
+    private SubscriptionPartyResponse toParty(
+        UUID accountId,
+        Map<UUID, UserProfile> profiles
+    ) {
         var profile = profiles.get(accountId);
         if (profile == null) {
-            throw new ApiException(HttpStatus.CONFLICT, "PROFILE_NOT_FOUND",
-                "The subscription participant profile was not found.");
+            throw new ApiException(
+                HttpStatus.CONFLICT,
+                "PROFILE_NOT_FOUND",
+                "The subscription participant profile was not found."
+            );
         }
-        return new SubscriptionPartyResponse(profile.getId(), profile.getDisplayName(), profile.getAbout());
+        return new SubscriptionPartyResponse(
+            profile.getId(),
+            profile.getDisplayName(),
+            profile.getAbout()
+        );
     }
 
     private static void requireStatus(
@@ -236,11 +291,18 @@ public class TrainerSubscriptionService {
     }
 
     private static ApiException trainerNotFound() {
-        return new ApiException(HttpStatus.NOT_FOUND, "TRAINER_NOT_FOUND", "Trainer was not found.");
+        return new ApiException(
+            HttpStatus.NOT_FOUND,
+            "TRAINER_NOT_FOUND",
+            "Trainer was not found."
+        );
     }
 
     private static ApiException subscriptionNotFound() {
-        return new ApiException(HttpStatus.NOT_FOUND, "SUBSCRIPTION_NOT_FOUND",
-            "Subscription was not found.");
+        return new ApiException(
+            HttpStatus.NOT_FOUND,
+            "SUBSCRIPTION_NOT_FOUND",
+            "Subscription was not found."
+        );
     }
 }

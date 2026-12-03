@@ -55,14 +55,40 @@ class TrainerSubscriptionIntegrationTest extends AbstractIntegrationTest {
     JdbcTemplate database;
 
     @Test
-    @DisplayName("Поиск находит активных тренеров по имени и описанию")
+    @DisplayName(
+        "Поиск находит активных тренеров "
+            + "по имени и описанию"
+    )
     void searchesTrainersByNameAndDescription() throws Exception {
         var athlete = account("Алексей", "Атлетов", null, true, UserRole.ATHLETE);
-        var byName = account("Мария", "Сильная", "Тяжёлая атлетика", true, UserRole.TRAINER);
-        var byDescription = account("Ирина", "Петрова", "Функциональный тренинг", true,
-            UserRole.TRAINER);
-        account("Мария", "Скрытая", "Функциональный тренинг", false, UserRole.TRAINER);
-        account("Мария", "Не тренер", "Функциональный тренинг", true, UserRole.ATHLETE);
+        var byName = account(
+            "Мария",
+            "Сильная",
+            "Тяжёлая атлетика",
+            true,
+            UserRole.TRAINER
+        );
+        var byDescription = account(
+            "Ирина",
+            "Петрова",
+            "Функциональный тренинг",
+            true,
+            UserRole.TRAINER
+        );
+        account(
+            "Мария",
+            "Скрытая",
+            "Функциональный тренинг",
+            false,
+            UserRole.TRAINER
+        );
+        account(
+            "Мария",
+            "Не тренер",
+            "Функциональный тренинг",
+            true,
+            UserRole.ATHLETE
+        );
 
         search(athlete, "мАрИя")
             .andExpect(status().isOk())
@@ -80,10 +106,25 @@ class TrainerSubscriptionIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
-    @DisplayName("Запрос проходит полный жизненный цикл и соблюдает правила повторной отправки")
+    @DisplayName(
+        "Запрос проходит полный жизненный цикл "
+            + "и соблюдает правила повторной отправки"
+    )
     void handlesSubscriptionLifecycleAndRepeatRules() throws Exception {
-        var athlete = account("Анна", "Атлетова", "Описание атлета", true, UserRole.ATHLETE);
-        var trainer = account("Тимур", "Тренеров", "Описание тренера", true, UserRole.TRAINER);
+        var athlete = account(
+            "Анна",
+            "Атлетова",
+            "Описание атлета",
+            true,
+            UserRole.ATHLETE
+        );
+        var trainer = account(
+            "Тимур",
+            "Тренеров",
+            "Описание тренера",
+            true,
+            UserRole.TRAINER
+        );
 
         var created = request(athlete, trainer.id())
             .andExpect(status().isCreated())
@@ -147,10 +188,19 @@ class TrainerSubscriptionIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
-    @DisplayName("Аккаунт с двумя ролями подписывается на собственный профиль после смены роли")
+    @DisplayName(
+        "Аккаунт с двумя ролями подписывается "
+            + "на собственный профиль после смены роли"
+    )
     void supportsSelfSubscriptionForDualRoleAccount() throws Exception {
-        var user = account("Саша", "Две роли", "Тренерский профиль", true,
-            UserRole.ATHLETE, UserRole.TRAINER);
+        var user = account(
+            "Саша",
+            "Две роли",
+            "Тренерский профиль",
+            true,
+            UserRole.ATHLETE,
+            UserRole.TRAINER
+        );
 
         search(user, "Саша")
             .andExpect(status().isOk())
@@ -176,19 +226,31 @@ class TrainerSubscriptionIntegrationTest extends AbstractIntegrationTest {
             .andExpect(status().isCreated())
             .andExpect(jsonPath("status").value("PENDING"));
 
-        assertThat(database.queryForObject("""
-            select count(*) from trainer_subscription where athlete_id = ? and trainer_id = ?
-            """, Long.class, user.id(), user.id())).isEqualTo(1);
+        assertThat(database.queryForObject(
+            """
+                select count(*)
+                from trainer_subscription
+                where athlete_id = ? and trainer_id = ?
+                """,
+            Long.class,
+            user.id(),
+            user.id()
+        )).isEqualTo(1);
     }
 
     @Test
-    @DisplayName("Операции защищены активной ролью и участниками подписки")
+    @DisplayName(
+        "Операции защищены активной ролью "
+            + "и участниками подписки"
+    )
     void enforcesActiveRoleAndOwnership() throws Exception {
         var athlete = account("Атлет", "Первый", null, true, UserRole.ATHLETE);
         var anotherAthlete = account("Атлет", "Второй", null, true, UserRole.ATHLETE);
         var trainer = account("Тренер", "Первый", null, true, UserRole.TRAINER);
         var anotherTrainer = account("Тренер", "Второй", null, true, UserRole.TRAINER);
-        var request = request(athlete, trainer.id()).andExpect(status().isCreated()).andReturn();
+        var request = request(athlete, trainer.id())
+            .andExpect(status().isCreated())
+            .andReturn();
         UUID subscriptionId = UUID.fromString(
             json.readTree(request.getResponse().getContentAsString()).get("id").asText());
 
@@ -229,7 +291,11 @@ class TrainerSubscriptionIntegrationTest extends AbstractIntegrationTest {
             .header(HttpHeaders.AUTHORIZATION, token(athlete, UserRole.ATHLETE)));
     }
 
-    private ResultActions action(AccountFixture trainer, UUID subscriptionId, String path) throws Exception {
+    private ResultActions action(
+        AccountFixture trainer,
+        UUID subscriptionId,
+        String path
+    ) throws Exception {
         return mvc.perform(patch(Paths.TRAINER_SUBSCRIPTIONS + path, subscriptionId)
             .header(HttpHeaders.AUTHORIZATION, token(trainer, UserRole.TRAINER)));
     }

@@ -22,7 +22,10 @@ public interface TrainerSubscriptionRepository extends JpaRepository<TrainerSubs
         from TrainerSubscription subscription
         where subscription.id = :id
         """)
-    Optional<TrainerSubscription> findByIdForUpdate(@Param("id") UUID id);
+    Optional<TrainerSubscription> findByIdForUpdate(
+        @Param("id")
+        UUID id
+    );
 
     @Query("""
         select subscription
@@ -31,8 +34,12 @@ public interface TrainerSubscriptionRepository extends JpaRepository<TrainerSubs
           and subscription.trainer.id = :trainerId
         """)
     Optional<TrainerSubscription> findByAthleteAndTrainer(
-        @Param("athleteId") UUID athleteId,
-        @Param("trainerId") UUID trainerId);
+        @Param("athleteId")
+        UUID athleteId,
+
+        @Param("trainerId")
+        UUID trainerId
+    );
 
     @Query("""
         select subscription
@@ -41,8 +48,12 @@ public interface TrainerSubscriptionRepository extends JpaRepository<TrainerSubs
           and subscription.trainer.id in :trainerIds
         """)
     List<TrainerSubscription> findForAthleteAndTrainers(
-        @Param("athleteId") UUID athleteId,
-        @Param("trainerIds") Collection<UUID> trainerIds);
+        @Param("athleteId")
+        UUID athleteId,
+
+        @Param("trainerIds")
+        Collection<UUID> trainerIds
+    );
 
     Page<TrainerSubscription> findByTrainer_IdAndStatusOrderByUpdatedAtAscIdAsc(
         UUID trainerId,
