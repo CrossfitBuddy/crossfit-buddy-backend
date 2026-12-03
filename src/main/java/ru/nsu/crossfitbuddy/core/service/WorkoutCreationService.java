@@ -9,6 +9,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import java.util.ArrayList;
 import java.util.EnumSet;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
@@ -75,11 +76,17 @@ public class WorkoutCreationService {
 
     private final WorkoutCreationRepository workouts;
     private final AthleteWorkoutRepository athleteWorkouts;
-    private final WorkoutPolicy policy;
-    private final WorkoutCreationMapper mapper;
-    private final WorkoutFormatParametersValidator parametersValidator;
     private final EntityManager entityManager;
     private final TrainerSubscriptionRepository subscriptions;
+  private final WorkoutPolicy policy;
+  private final WorkoutCreationMapper mapper;
+  private final WorkoutFormatParametersValidator parametersValidator;
+  private final WorkoutRepository workoutRepository;
+  private final ExerciseMetricRepository exerciseMetricRepository;
+  private final PropertyValueRepository propertyValueRepository;
+  private final EquipmentValueRepository equipmentValueRepository;
+  private final ExerciseEquipmentPropertiesRepository propertiesRepository;
+  private final ExerciseEquipmentRepository exerciseEquipmentRepository;
 
     @Transactional
     public WorkoutResponse create(CurrentUser user, @NotNull @Valid OwnWorkoutRequest request) {

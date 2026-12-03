@@ -20,6 +20,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import ru.nsu.crossfitbuddy.auth.security.annotation.AdminAuthority;
+import ru.nsu.crossfitbuddy.core.dto.request.EquipmentValueDTO;
 import ru.nsu.crossfitbuddy.core.dto.request.exercises.GeneralExerciseRequest;
 import ru.nsu.crossfitbuddy.core.dto.response.exercises.ExerciseEquipmentResponse;
 import ru.nsu.crossfitbuddy.core.dto.response.exercises.ExercisesMetricsResponse;
