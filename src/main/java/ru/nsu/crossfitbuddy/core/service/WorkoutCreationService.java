@@ -1,8 +1,12 @@
 package ru.nsu.crossfitbuddy.core.service;
 
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.EntityNotFoundException;
+import jakarta.persistence.LockModeType;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.validation.annotation.Validated;
@@ -15,13 +19,19 @@ import ru.nsu.crossfitbuddy.core.entity.ComplexFormat;
 import ru.nsu.crossfitbuddy.core.entity.ComplexFormatType;
 import ru.nsu.crossfitbuddy.core.entity.CurrentUser;
 import ru.nsu.crossfitbuddy.core.entity.Exercise;
+import ru.nsu.crossfitbuddy.core.entity.UserRole;
+import ru.nsu.crossfitbuddy.core.entity.Workout;
 import ru.nsu.crossfitbuddy.core.entity.WorkoutStage;
+import ru.nsu.crossfitbuddy.core.entity.WorkoutStatus;
+import ru.nsu.crossfitbuddy.core.exception.ApiException;
 import ru.nsu.crossfitbuddy.core.exception.WorkoutValidationException;
 import ru.nsu.crossfitbuddy.core.mapper.WorkoutCreationMapper;
 import ru.nsu.crossfitbuddy.core.repository.WorkoutCreationRepository;
+import ru.nsu.crossfitbuddy.core.repository.WorkoutRepository;
 import ru.nsu.crossfitbuddy.core.validation.WorkoutFormatParametersValidator;
 
 import java.util.ArrayList;
+import java.util.EnumSet;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
@@ -31,10 +41,15 @@ import java.util.stream.Collectors;
 @Validated
 @RequiredArgsConstructor
 public class WorkoutCreationService {
+    private static final Set<WorkoutStatus> EDITABLE_STATUSES =
+            EnumSet.of(WorkoutStatus.DRAFT, WorkoutStatus.READY);
+
+    private final WorkoutRepository workoutRepository;
     private final WorkoutCreationRepository workouts;
     private final WorkoutPolicy policy;
     private final WorkoutCreationMapper mapper;
     private final WorkoutFormatParametersValidator parametersValidator;
+    private final EntityManager entityManager;
 
     @Transactional
     public WorkoutResponse createOwn(CurrentUser user, @NotNull @Valid OwnWorkoutRequest request) {
@@ -53,6 +68,44 @@ public class WorkoutCreationService {
         validateReferences(request, stages.keySet(), formats.keySet(), exercises.keySet());
         var workout = mapper.toEntity(user.id(), request, stages, formats, exercises);
         workouts.save(workout);
+        return mapper.toResponse(workout);
+    }
+
+    @Transactional
+    public WorkoutResponse update(UUID id, CurrentUser user, @NotNull @Valid OwnWorkoutRequest request) {
+        UserRole role = UserRole.valueOf(user.activeRole());
+        Workout workout = workoutRepository.findAccessibleById(id, user.id(), role)
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "WORKOUT_NOT_FOUND", "Workout not found"));
+
+        try {
+            entityManager.refresh(workout, LockModeType.PESSIMISTIC_WRITE);
+        } catch (EntityNotFoundException e) {
+            throw new ApiException(HttpStatus.NOT_FOUND, "WORKOUT_NOT_FOUND", "Workout not found");
+        }
+
+        policy.requireWorkoutModification(user, workout);
+
+        if (!EDITABLE_STATUSES.contains(workout.getStatus())) {
+            throw new ApiException(HttpStatus.CONFLICT, "WORKOUT_NOT_EDITABLE",
+                    "Workout in status " + workout.getStatus() + " cannot be edited");
+        }
+
+        var stages = workouts.lockStages(request.stages().stream()
+                        .map(WorkoutStageRequest::workoutStageId).collect(Collectors.toSet())).stream()
+                .collect(Collectors.toMap(WorkoutStage::getId, Function.identity()));
+        var formats = workouts.lockFormats(request.stages().stream()
+                        .map(WorkoutStageRequest::format).collect(Collectors.toSet())).stream()
+                .collect(Collectors.toMap(ComplexFormat::getType, Function.identity()));
+        var exerciseIds = request.stages().stream().flatMap(stage -> stage.rounds().stream())
+                .flatMap(round -> round.exercises().stream()).map(WorkoutExerciseRequest::exerciseId)
+                .collect(Collectors.toSet());
+        var exercises = workouts.lockAvailableExercises(exerciseIds, user.id()).stream()
+                .collect(Collectors.toMap(Exercise::getId, Function.identity()));
+
+        validateReferences(request, stages.keySet(), formats.keySet(), exercises.keySet());
+
+        mapper.updateEntity(workout, request, stages, formats, exercises);
+
         return mapper.toResponse(workout);
     }
 
