@@ -57,6 +57,12 @@ public class AuthController {
             .body(authService.getCurrentAccount(currentUser));
     }
 
+    @PostMapping(Paths.AUTH_ME_ROLES)
+    @SecurityRequirement(name = "bearerAuth")
+    public ResponseEntity<AccountResponse> addSecondRole(@AuthenticationPrincipal CurrentUser currentUser) {
+        return response(HttpStatus.OK, authService.addSecondRole(currentUser));
+    }
+
     @PatchMapping(Paths.AUTH_ACTIVE_ROLE)
     @SecurityRequirement(name = "bearerAuth")
     public ResponseEntity<AuthResponse> switchActiveRole(@AuthenticationPrincipal CurrentUser currentUser,
