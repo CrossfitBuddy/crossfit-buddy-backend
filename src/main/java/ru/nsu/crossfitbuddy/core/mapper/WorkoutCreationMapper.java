@@ -8,6 +8,7 @@ import java.util.stream.Collectors;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
 import ru.nsu.crossfitbuddy.core.dto.response.WorkoutEditResponse;
+import org.springframework.stereotype.Component;
 
 import jakarta.persistence.EntityNotFoundException;
 import jakarta.transaction.Transactional;
@@ -45,59 +46,61 @@ import ru.nsu.crossfitbuddy.core.repository.PropertyValueRepository;
 @Component
 @RequiredArgsConstructor
 public class WorkoutCreationMapper {
-private final EquipmentValueMapper equipmentValueMapper;
+  private final EquipmentValueMapper equipmentValueMapper;
   private final PropertyValueRepository propertyValueRepository;
   private final EquipmentValueRepository equipmentValueRepository;
   private final ExerciseEquipmentPropertiesRepository propertiesRepository;
   private final ExerciseEquipmentRepository exerciseEquipmentRepository;
 
-    private static final Comparator<Integer> BY_POSITION =
-            Comparator.nullsLast(Comparator.naturalOrder());
+  private static final Comparator<Integer> BY_POSITION = Comparator
+      .nullsLast(Comparator.naturalOrder());
 
-    public Workout toEntity(UUID owner, OwnWorkoutRequest request, Map<Integer, WorkoutStage> stages,
-                            Map<ComplexFormatType, ComplexFormat> formats, Map<UUID, Exercise> exercises) {
-        var workout = Workout.builder()
-            .title(request.name()).description(request.description()).coach(request.coach())
-            .datetime(request.datetime()).durationSeconds(request.durationSeconds())
-            .createdBy(owner).type(WorkoutType.OWN).status(WorkoutStatus.READY).build();
+  public Workout toEntity(UUID owner, OwnWorkoutRequest request, Map<Integer, WorkoutStage> stages,
+      Map<ComplexFormatType, ComplexFormat> formats, Map<UUID, Exercise> exercises) {
+    var workout = Workout.builder()
+        .title(request.name()).description(request.description()).coach(request.coach())
+        .datetime(request.datetime()).durationSeconds(request.durationSeconds())
+        .createdBy(owner).type(WorkoutType.OWN).status(WorkoutStatus.READY).build();
 
-        addComplexes(workout, request, stages, formats, exercises);
-        return workout;
+    addComplexes(workout, request, stages, formats, exercises);
+    return workout;
+  }
+
+  public WorkoutEditResponse toEditResponse(Workout workout) {
+    var stages = workout.getComplexes().stream()
+        .sorted(Comparator.comparing(Complex::getPosition, BY_POSITION))
+        .map(this::toStageRequest)
+        .toList();
+
+    return new WorkoutEditResponse(
+        workout.getTitle(),
+        workout.getDescription(),
+        workout.getCoach(),
+        workout.getDatetime(),
+        workout.getDurationSeconds(),
+        stages);
+  }
+
+  public void updateEntity(Workout workout, OwnWorkoutRequest request,
+      Map<Integer, WorkoutStage> stages,
+      Map<ComplexFormatType, ComplexFormat> formats, Map<UUID, Exercise> exercises) {
+    workout.setTitle(request.name());
+    workout.setDescription(request.description());
+    workout.setDatetime(request.datetime());
+    workout.setDurationSeconds(request.durationSeconds());
+    workout.setCoach(request.coach());
+
+    addComplexes(workout, request, stages, formats, exercises);
+  }
+
+  private void addComplexes(Workout workout, OwnWorkoutRequest request,
+      Map<Integer, WorkoutStage> stages,
+      Map<ComplexFormatType, ComplexFormat> formats, Map<UUID, Exercise> exercises) {
+    for (var stage : request.stages()) {
+      var complex = toComplex(stage, workout.getComplexes().size() + 1,
+          stages.get(stage.workoutStageId()), formats.get(stage.format()), exercises);
+      workout.addComplex(complex);
     }
-
-    public WorkoutEditResponse toEditResponse(Workout workout) {
-        var stages = workout.getComplexes().stream()
-                .sorted(Comparator.comparing(Complex::getPosition, BY_POSITION))
-                .map(this::toStageRequest)
-                .toList();
-
-        return new WorkoutEditResponse(
-                workout.getTitle(),
-                workout.getDescription(),
-                workout.getCoach(),
-                workout.getDatetime(),
-                workout.getDurationSeconds(),
-                stages);
-    }
-
-    public void updateEntity(Workout workout, OwnWorkoutRequest request, Map<Integer, WorkoutStage> stages,
-                             Map<ComplexFormatType, ComplexFormat> formats, Map<UUID, Exercise> exercises) {
-        workout.setTitle(request.name());
-        workout.setDescription(request.description());
-        workout.setDatetime(request.datetime());
-        workout.setDurationSeconds(request.durationSeconds());
-        workout.setCoach(request.coach());
-
-        addComplexes(workout, request, stages, formats, exercises);
-    }
-
-    private void addComplexes(Workout workout, OwnWorkoutRequest request, Map<Integer, WorkoutStage> stages,
-                              Map<ComplexFormatType, ComplexFormat> formats, Map<UUID, Exercise> exercises) {
-        for (var stage : request.stages()) {
-            var complex = toComplex(stage, workout.getComplexes().size() + 1,
-                    stages.get(stage.workoutStageId()), formats.get(stage.format()), exercises);
-            workout.addComplex(complex);
-        }
   }
 
   private Complex toComplex(WorkoutStageRequest request, int position, WorkoutStage stage,
@@ -175,37 +178,38 @@ private final EquipmentValueMapper equipmentValueMapper;
         exercises);
   }
 
-    private WorkoutStageRequest toStageRequest(Complex complex) {
-        var rounds = complex.getRounds().stream()
-                .sorted(Comparator.comparing(ComplexRound::getPosition, BY_POSITION))
-                .map(this::toRoundRequest)
-                .toList();
+  private WorkoutStageRequest toStageRequest(Complex complex) {
+    var rounds = complex.getRounds().stream()
+        .sorted(Comparator.comparing(ComplexRound::getPosition, BY_POSITION))
+        .map(this::toRoundRequest)
+        .toList();
 
-        return new WorkoutStageRequest(
-                complex.getWorkoutStage().getId(),
-                complex.getComplexFormat().getType(),
-                complex.getTimeLimitSeconds(),
-                complex.getIntervalSeconds(),
-                complex.getTargetRounds(),
-                rounds);
-    }
+    return new WorkoutStageRequest(
+        complex.getWorkoutStage().getId(),
+        complex.getComplexFormat().getType(),
+        complex.getTimeLimitSeconds(),
+        complex.getIntervalSeconds(),
+        complex.getTargetRounds(),
+        rounds);
+  }
 
-    private WorkoutRoundRequest toRoundRequest(ComplexRound round) {
-        var exercises = round.getExercises().stream()
-                .sorted(Comparator.comparing(RoundExercise::getPosition, BY_POSITION))
-                .map(this::toExerciseRequest)
-                .toList();
+  private WorkoutRoundRequest toRoundRequest(ComplexRound round) {
+    var exercises = round.getExercises().stream()
+        .sorted(Comparator.comparing(RoundExercise::getPosition, BY_POSITION))
+        .map(this::toExerciseRequest)
+        .toList();
 
-        return new WorkoutRoundRequest(round.getRepeatCount(), exercises);
-    }
+    return new WorkoutRoundRequest(round.getRepeatCount(), exercises);
+  }
 
-    private WorkoutExerciseRequest toExerciseRequest(RoundExercise re) {
-        return new WorkoutExerciseRequest(
-                re.getExercise().getId(),
-                re.getRepetitions(),
-      equipmentValueMapper.toResponseList(re.getEquipmentValues()),
-                re.getNotes());
-    }
+  private WorkoutExerciseRequest toExerciseRequest(RoundExercise re) {
+    return new WorkoutExerciseRequest(
+        re.getExercise().getId(),
+        re.getRepetitions(),
+        equipmentValueMapper.toResponseList(re.getEquipmentValues()),
+        re.getNotes());
+  }
+
   private WorkoutResponse.Exercise toExerciseResponse(RoundExercise exercise) {
     var parameters = new WorkoutExerciseRequest(exercise.getExercise().getId(),
         exercise.getRepetitions(),
@@ -236,10 +240,6 @@ private final EquipmentValueMapper equipmentValueMapper;
 
     eqVal
         .setPropertyValues(createPropertyValues(equipmentValueRequest.propertyValues(), equipment));
-
-    eqVal.getPropertyValues().stream().forEach((prv) -> {
-      prv.setEquipmentValue(eqVal);
-    });
     return eqVal;
   }
 

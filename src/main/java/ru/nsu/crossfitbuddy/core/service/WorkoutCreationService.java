@@ -1,5 +1,6 @@
 package ru.nsu.crossfitbuddy.core.service;
 
+<<<<<<< HEAD
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.EntityNotFoundException;
 import jakarta.persistence.LockModeType;
@@ -9,6 +10,9 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import java.util.ArrayList;
 import java.util.EnumSet;
+=======
+import java.util.ArrayList;
+>>>>>>> e3330a3 (Базовая функциональность + исправление тестов)
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
@@ -35,8 +39,11 @@ import ru.nsu.crossfitbuddy.core.entity.ComplexFormatType;
 import ru.nsu.crossfitbuddy.core.entity.CurrentUser;
 import ru.nsu.crossfitbuddy.core.entity.EquipmentValue;
 import ru.nsu.crossfitbuddy.core.entity.Exercise;
+<<<<<<< HEAD
 import ru.nsu.crossfitbuddy.core.entity.UserRole;
 import ru.nsu.crossfitbuddy.core.entity.Workout;
+=======
+>>>>>>> e3330a3 (Базовая функциональность + исправление тестов)
 import ru.nsu.crossfitbuddy.core.entity.PropertyValue;
 import ru.nsu.crossfitbuddy.core.entity.WorkoutStage;
 import ru.nsu.crossfitbuddy.core.entity.WorkoutStatus;
@@ -56,11 +63,14 @@ import ru.nsu.crossfitbuddy.core.validation.WorkoutFormatParametersValidator;
 @Validated
 @RequiredArgsConstructor
 public class WorkoutCreationService {
+<<<<<<< HEAD
     private static final Set<WorkoutStatus> EDITABLE_STATUSES =
             EnumSet.of(WorkoutStatus.DRAFT, WorkoutStatus.READY);
 
     private final WorkoutRepository workoutRepository;
     private final EntityManager entityManager;
+=======
+>>>>>>> e3330a3 (Базовая функциональность + исправление тестов)
   private final WorkoutCreationRepository workouts;
   private final WorkoutPolicy policy;
   private final WorkoutCreationMapper mapper;
@@ -91,6 +101,7 @@ public class WorkoutCreationService {
         return mapper.toResponse(workout);
     }
 
+<<<<<<< HEAD
     @Transactional
     public WorkoutResponse update(UUID id, CurrentUser user, @NotNull @Valid OwnWorkoutRequest request) {
         UserRole role = UserRole.valueOf(user.activeRole());
@@ -161,6 +172,36 @@ public class WorkoutCreationService {
             throw new WorkoutValidationException(errors);
         }
       }
+=======
+  private void validateReferences(OwnWorkoutRequest request, Set<Integer> availableStages,
+      Set<ComplexFormatType> availableFormats, Set<UUID> availableExercises) {
+    var errors = new ArrayList<WorkoutFieldError>();
+    for (int s = 0; s < request.stages().size(); s++) {
+      var stage = request.stages().get(s);
+      String stagePath = "stages[" + s + "]";
+      if (!availableStages.contains(stage.workoutStageId())) {
+        errors.add(unknown(stagePath + ".workoutStageId", "Stage format does not exist."));
+      }
+      if (!availableFormats.contains(stage.format())) {
+        errors.add(unknown(stagePath + ".format", "Complex format does not exist."));
+      } else {
+        parametersValidator.validate(stage, stagePath, errors);
+      }
+      for (int r = 0; r < stage.rounds().size(); r++) {
+        var round = stage.rounds().get(r);
+        for (int e = 0; e < round.exercises().size(); e++) {
+          if (!availableExercises.contains(round.exercises().get(e).exerciseId())) {
+            String path = stagePath + ".rounds[" + r + "].exercises[" + e + "].exerciseId";
+            errors.add(unknown(path, "Exercise does not exist or is unavailable."));
+          }
+        }
+      }
+    }
+    if (!errors.isEmpty()) {
+      throw new WorkoutValidationException(errors);
+    }
+  }
+>>>>>>> e3330a3 (Базовая функциональность + исправление тестов)
 
   private static WorkoutFieldError unknown(String path, String message) {
     return new WorkoutFieldError(path, "UNKNOWN_REFERENCE", message);

@@ -16,7 +16,11 @@ select jsonb_build_object(
                             'parameters', jsonb_build_object(
     'exerciseId', e.exercise_id,
     'repetitions', e.repetitions,
+<<<<<<< HEAD
     'equipmentValues', coalesce(
+=======
+    'equipmentValueDTO', coalesce(
+>>>>>>> e3330a3 (Базовая функциональность + исправление тестов)
         (
             select jsonb_agg(
                 jsonb_build_object(

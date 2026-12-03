@@ -8,20 +8,22 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
-import org.springframework.jdbc.core.JdbcTemplate;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.transaction.annotation.Transactional;
+import org.testcontainers.junit.jupiter.Testcontainers;
 
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
 import lombok.extern.slf4j.Slf4j;
 import ru.nsu.crossfitbuddy.core.dto.request.EquipmentValueDTO;
 import ru.nsu.crossfitbuddy.core.dto.request.PropertyValueDTO;
-import ru.nsu.crossfitbuddy.core.entity.Exercise;
 import ru.nsu.crossfitbuddy.core.entity.EquipmentValue;
+import ru.nsu.crossfitbuddy.core.entity.Exercise;
 import ru.nsu.crossfitbuddy.core.entity.ExerciseEquipment;
 import ru.nsu.crossfitbuddy.core.entity.ExerciseEquipmentProperties;
 import ru.nsu.crossfitbuddy.core.entity.MetricsValueType;
@@ -31,6 +33,7 @@ import ru.nsu.crossfitbuddy.core.entity.UserRole;
 import ru.nsu.crossfitbuddy.core.mapper.EquipmentValueMapper;
 import ru.nsu.crossfitbuddy.core.mapper.GeneralExerciseMapper;
 import ru.nsu.crossfitbuddy.core.mapper.WorkoutCreationMapper;
+import ru.nsu.crossfitbuddy.core.repository.AbstractRepositoryTest;
 import ru.nsu.crossfitbuddy.core.repository.EquipmentValueRepository;
 import ru.nsu.crossfitbuddy.core.repository.ExerciseEquipmentPropertiesRepository;
 import ru.nsu.crossfitbuddy.core.repository.ExerciseEquipmentRepository;
@@ -40,7 +43,11 @@ import ru.nsu.crossfitbuddy.core.repository.UserProfileRepository;
 import ru.nsu.crossfitbuddy.core.service.JwtService;
 
 @Slf4j
-class EquipmentValueTest extends AbstractIntegrationTest {
+@SpringBootTest(properties = {
+    "app.jwt.secret=MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY="
+})
+@Testcontainers
+class EquipmentValueTest extends AbstractRepositoryTest {
   @PersistenceContext
   private EntityManager entityManager;
 
@@ -78,6 +85,7 @@ class EquipmentValueTest extends AbstractIntegrationTest {
   UserProfileRepository userProfileRepository;
   @Autowired
   JwtService jwt;
+
   @Autowired
   private WorkoutCreationMapper workoutCreationMapper;
 
