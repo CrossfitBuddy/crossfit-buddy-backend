@@ -28,5 +28,14 @@ public interface UserAccountRepository extends JpaRepository<UserAccount, UUID> 
     @EntityGraph(attributePaths = "roles")
     Optional<UserAccount> findByIdAndDeletedFalseAndEnabledTrue(UUID id);
 
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("""
+            select account from UserAccount account
+            where account.id = :id
+              and account.enabled = true
+              and account.deleted = false
+            """)
+    Optional<UserAccount> findEnabledByIdForUpdate(@Param("id") UUID id);
+
     boolean existsByEmail(String email);
 }

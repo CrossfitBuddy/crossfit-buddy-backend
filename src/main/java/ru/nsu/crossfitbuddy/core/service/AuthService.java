@@ -120,6 +120,29 @@ public class AuthService {
     }
 
     @Transactional
+    public AccountResponse addSecondRole(CurrentUser currentUser) {
+        var account = userAccountRepository.findEnabledByIdForUpdate(currentUser.id())
+                .orElseThrow(() -> new AccessDeniedException("Account unavailable"));
+        var roles = account.getRoles();
+        if (roles.isEmpty() || roles.contains(UserRole.ADMIN)) {
+            throw new AccessDeniedException("Adding a second role is available only to athletes and trainers");
+        }
+
+        if (roles.size() == 1) {
+            var missingRole = roles.contains(UserRole.ATHLETE) ? UserRole.TRAINER : UserRole.ATHLETE;
+            account.addSecondRole(missingRole);
+            if (missingRole == UserRole.ATHLETE && !athleteProfileRepository.existsById(account.getId())) {
+                athleteProfileRepository.save(AthleteProfile.create(account));
+            }
+            if (missingRole == UserRole.TRAINER && !trainerProfileRepository.existsById(account.getId())) {
+                trainerProfileRepository.save(TrainerProfile.create(account));
+            }
+        }
+
+        return AccountResponse.from(account, displayName(account), UserRole.valueOf(currentUser.activeRole()));
+    }
+
+    @Transactional
     public AuthResponse switchActiveRole(CurrentUser currentUser, UserRole role) {
         var account = findCurrentAccountOrThrow(currentUser);
         if (!account.getRoles().contains(role) || (account.getRoles().contains(UserRole.ADMIN)

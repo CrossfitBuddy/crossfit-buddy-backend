@@ -19,6 +19,7 @@ public final class Paths {
     public static final String AUTH_LOGIN = "/login";
     public static final String AUTH_REGISTER = "/register";
     public static final String AUTH_ME = "/me";
+    public static final String AUTH_ME_ROLES = AUTH_ME + "/roles";
     public static final String AUTH_ACTIVE_ROLE = "/active-role";
     public static final String AUTH_EMAIL_CONFIRM = "/email/confirm";
     public static final String AUTH_EMAIL_RESEND = "/email/resend";
