@@ -135,6 +135,8 @@ class WorkoutDetailsApiIntegrationTest extends AbstractIntegrationTest {
         assertThat(body.path("id").asText()).isEqualTo(workout.getId().toString());
         assertThat(body.path("title").asText()).isEqualTo("AMRAP для всего тела");
         assertThat(body.path("status").asText()).isEqualTo("READY");
+        assertThat(body.path("actions").path("canEdit").asBoolean()).isTrue();
+        assertThat(body.path("actions").path("canDelete").asBoolean()).isTrue();
         assertThat(body.path("durationSec").asInt()).isEqualTo(600);
 
         // Then (complexes)
@@ -269,6 +271,8 @@ class WorkoutDetailsApiIntegrationTest extends AbstractIntegrationTest {
         var okBody = parseBody(ok);
         assertThat(okBody.path("id").asText()).isEqualTo(shared.getId().toString());
         assertNoPrivateFields(okBody);
+        assertThat(okBody.path("actions").path("canEdit").asBoolean()).isFalse();
+        assertThat(okBody.path("actions").path("canDelete").asBoolean()).isFalse();
 
         var denied = getById(token(strangerAthlete, ATHLETE), shared.getId());
         denied.andExpect(status().isNotFound());
@@ -287,6 +291,8 @@ class WorkoutDetailsApiIntegrationTest extends AbstractIntegrationTest {
         var body = parseBody(response);
         assertThat(body.path("id").asText()).isEqualTo(own.getId().toString());
         assertThat(body.path("status").asText()).isEqualTo("DRAFT");
+        assertThat(body.path("actions").path("canEdit").asBoolean()).isFalse();
+        assertThat(body.path("actions").path("canDelete").asBoolean()).isTrue();
     }
 
     @DisplayName("Черновики assigned и shared не видны атлету")

@@ -4,6 +4,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.stereotype.Component;
 import ru.nsu.crossfitbuddy.core.dto.response.WorkoutDetailsResponse;
+import ru.nsu.crossfitbuddy.core.dto.response.WorkoutActions;
 import ru.nsu.crossfitbuddy.core.dto.response.WorkoutSummaryResponse;
 import ru.nsu.crossfitbuddy.core.dto.response.WorkoutListResponse;
 import ru.nsu.crossfitbuddy.core.entity.Complex;
@@ -40,7 +41,7 @@ public class WorkoutResponseMapper {
         );
     }
 
-    public WorkoutDetailsResponse toDetails(Workout w) {
+    public WorkoutDetailsResponse toDetails(Workout w, WorkoutActions actions) {
         var complexes = w.getComplexes().stream()
                 .sorted(Comparator.comparing(Complex::getPosition, Comparator.nullsLast(Comparator.naturalOrder()))
                     .thenComparingInt(c -> c.getWorkoutStage().getPosition()))
@@ -54,7 +55,7 @@ public class WorkoutResponseMapper {
         return new WorkoutDetailsResponse(
                 w.getId(), w.getTitle(), w.getDescription(),
                 w.getType(), w.getStatus(), duration(w),
-                complexes, materials
+                complexes, materials, actions
         );
     }
 

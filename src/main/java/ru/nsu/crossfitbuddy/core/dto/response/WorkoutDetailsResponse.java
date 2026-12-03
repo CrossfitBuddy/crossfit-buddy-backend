@@ -14,5 +14,6 @@ public record WorkoutDetailsResponse(
     WorkoutStatus status,
     Integer durationSec,
     List<ComplexResponse> complexes,
-    List<WorkoutMaterialResponse> materials
+    List<WorkoutMaterialResponse> materials,
+    WorkoutActions actions
 ){}

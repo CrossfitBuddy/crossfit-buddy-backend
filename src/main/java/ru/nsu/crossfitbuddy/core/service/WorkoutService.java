@@ -13,7 +13,6 @@ import ru.nsu.crossfitbuddy.core.entity.CurrentUser;
 import ru.nsu.crossfitbuddy.core.entity.UserRole;
 import ru.nsu.crossfitbuddy.core.dto.response.WorkoutListResponse;
 import ru.nsu.crossfitbuddy.core.entity.Workout;
-import ru.nsu.crossfitbuddy.core.entity.WorkoutStatus;
 import ru.nsu.crossfitbuddy.core.entity.WorkoutType;
 import ru.nsu.crossfitbuddy.core.exception.ApiException;
 import ru.nsu.crossfitbuddy.core.mapper.WorkoutFilterMapper;
@@ -21,16 +20,11 @@ import ru.nsu.crossfitbuddy.core.mapper.WorkoutResponseMapper;
 import ru.nsu.crossfitbuddy.core.repository.WorkoutRepository;
 import ru.nsu.crossfitbuddy.core.dto.request.WorkoutListRequest;
 
-import java.util.EnumSet;
-import java.util.Set;
 import java.util.UUID;
 
 @Service
 @RequiredArgsConstructor
 public class WorkoutService {
-    private static final Set<WorkoutStatus> DELETABLE_STATUSES =
-            EnumSet.of(WorkoutStatus.DRAFT, WorkoutStatus.READY);
-
     private final WorkoutRepository workoutRepository;
     private final WorkoutFilterMapper filterMapper;
     private final WorkoutResponseMapper responseMapper;
@@ -50,7 +44,9 @@ public class WorkoutService {
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public WorkoutDetailsResponse findDetails(UUID id, UUID userId, UserRole activeRole) {
-        return workoutRepository.findAccessibleById(id, userId, activeRole).map(responseMapper::toDetails).orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "WORKOUT_NOT_FOUND", "Workout not found"));
+        return workoutRepository.findAccessibleById(id, userId, activeRole)
+                .map(workout -> responseMapper.toDetails(workout, workoutPolicy.actionsFor(workout, userId, activeRole)))
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "WORKOUT_NOT_FOUND", "Workout not found"));
     }
 
     @Transactional
@@ -67,11 +63,6 @@ public class WorkoutService {
         }
 
         workoutPolicy.requireWorkoutDeletion(user, workout);
-
-        if (!DELETABLE_STATUSES.contains(workout.getStatus())) {
-            throw new ApiException(HttpStatus.CONFLICT, "WORKOUT_NOT_DELETABLE",
-                    "Workout in status " + workout.getStatus() + " cannot be deleted");
-        }
 
         if (workout.getType() == WorkoutType.SHARED && !confirmSharedDeletion) {
             throw new ApiException(HttpStatus.CONFLICT, "SHARED_DELETE_CONFIRM_REQUIRED",
