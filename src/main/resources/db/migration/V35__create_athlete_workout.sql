@@ -7,8 +7,8 @@ CREATE TABLE athlete_workout (
     completed_at TIMESTAMPTZ,
     created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-);
 
-ADD CONSTRAINT uq_athlete_workout_workout_athlete UNIQUE (workout_id, athlete_id);
+    CONSTRAINT uq_athlete_workout_workout_athlete UNIQUE (workout_id, athlete_id)
+);
 
 CREATE INDEX idx_athlete_workout_status ON athlete_workout(athlete_id, status);

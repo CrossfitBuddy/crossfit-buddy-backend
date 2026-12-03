@@ -1,6 +1,8 @@
 package ru.nsu.crossfitbuddy.core.controller;
 
+import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.DeleteMapping;
+import ru.nsu.crossfitbuddy.core.service.WorkoutCopyService;
 import ru.nsu.crossfitbuddy.core.service.WorkoutCreationService;
 import ru.nsu.crossfitbuddy.core.dto.workout.WorkoutResponse;
 import ru.nsu.crossfitbuddy.core.dto.workout.WorkoutErrorResponse;
@@ -50,7 +52,7 @@ import java.util.UUID;
 @RequiredArgsConstructor
 public class WorkoutController {
     private final WorkoutService workouts;
-
+    private final WorkoutCopyService copying;
     private final WorkoutCreationService creation;
 
     @PostMapping
@@ -219,5 +221,19 @@ public class WorkoutController {
     ) {
         workouts.delete(id, currentUser, confirmSharedDeletion);
         return ResponseEntity.noContent().build();
+    }
+
+    @PostMapping(Paths.WORKOUTS_BY_ID + Paths.WORKOUTS_COPY)
+    @ActiveRoleIn(UserRole.ATHLETE)
+    @Operation(summary = "Скопировать доступную тренировку")
+    @ApiResponse(responseCode = "201", description = "Тренировка скопирована")
+    public ResponseEntity<WorkoutDetailsResponse> copy(
+            @PathVariable UUID id,
+            @AuthenticationPrincipal CurrentUser user
+    ) {
+        var response = copying.copy(id, user);
+
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(response);
     }
 }

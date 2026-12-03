@@ -8,7 +8,8 @@ public final class Paths {
     // workouts
     public static final String WORKOUTS = "/v1/workouts";
     public static final String WORKOUTS_BY_ID = "/{id}";
-    public static final String WORKOUT_EXECUTION= "/execution";
+    public static final String WORKOUTS_EXECUTION= "/execution";
+    public static final String WORKOUTS_COPY = "/copy";
 
     // complex
     public static final String COMPLEX = "/v1/complex";

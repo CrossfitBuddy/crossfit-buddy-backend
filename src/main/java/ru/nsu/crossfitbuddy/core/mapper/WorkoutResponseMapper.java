@@ -6,11 +6,13 @@ import org.springframework.stereotype.Component;
 import ru.nsu.crossfitbuddy.core.dto.response.WorkoutDetailsResponse;
 import ru.nsu.crossfitbuddy.core.dto.response.WorkoutSummaryResponse;
 import ru.nsu.crossfitbuddy.core.dto.response.WorkoutListResponse;
+import ru.nsu.crossfitbuddy.core.entity.AthleteWorkoutStatus;
 import ru.nsu.crossfitbuddy.core.entity.Complex;
 import ru.nsu.crossfitbuddy.core.entity.Workout;
 import ru.nsu.crossfitbuddy.core.entity.WorkoutType;
 
 import java.util.Comparator;
+import java.util.Map;
 import java.util.UUID;
 
 @Component
@@ -19,20 +21,21 @@ public class WorkoutResponseMapper {
     private final ComplexResponseMapper complexMapper;
     private final WorkoutMaterialMapper materialMapper;
 
-    public WorkoutSummaryResponse toResponse(Workout workout, UUID userId) {
+    public WorkoutSummaryResponse toResponse(Workout workout, UUID userId, AthleteWorkoutStatus instanceStatus) {
         return new WorkoutSummaryResponse(
                 workout.getId(),
                 workout.getTitle(),
                 workout.getCreatedAt(),
                 workout.getStatus(),
-                workout.getCreatedBy().equals(userId) ? WorkoutType.OWN : workout.getType()
+                workout.getCreatedBy().equals(userId) ? WorkoutType.OWN : workout.getType(),
+                instanceStatus
         );
     }
 
-    public WorkoutListResponse toResponse(Page<Workout> page, UUID userId) {
+    public WorkoutListResponse toResponse(Page<Workout> page, UUID userId, Map<UUID, AthleteWorkoutStatus> statuses) {
         return new WorkoutListResponse(
                 page.getContent().stream()
-                        .map(workout -> toResponse(workout, userId)).toList(),
+                        .map(workout -> toResponse(workout, userId, statuses.get(workout.getId()))).toList(),
                 page.getNumber(),
                 page.getSize(),
                 page.getTotalElements(),
@@ -40,7 +43,7 @@ public class WorkoutResponseMapper {
         );
     }
 
-    public WorkoutDetailsResponse toDetails(Workout w) {
+    public WorkoutDetailsResponse toDetails(Workout w, AthleteWorkoutStatus instanceStatus) {
         var complexes = w.getComplexes().stream()
                 .sorted(Comparator.comparing(Complex::getPosition, Comparator.nullsLast(Comparator.naturalOrder()))
                     .thenComparingInt(c -> c.getWorkoutStage().getPosition()))
@@ -54,7 +57,8 @@ public class WorkoutResponseMapper {
         return new WorkoutDetailsResponse(
                 w.getId(), w.getTitle(), w.getDescription(),
                 w.getType(), w.getStatus(), duration(w),
-                complexes, materials
+                complexes, materials,
+                instanceStatus
         );
     }
 
