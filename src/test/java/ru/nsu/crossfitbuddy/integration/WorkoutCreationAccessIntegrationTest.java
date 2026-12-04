@@ -48,6 +48,18 @@ class WorkoutCreationAccessIntegrationTest extends AbstractWorkoutCreationIntegr
             returning id
             """,
             UUID.class, stranger, common);
+
+          database.update(
+    """
+    insert into exercises_equipments
+        (exercise_equipment_id, general_exercise_id)
+    values (?, ?)
+    """,
+    equipment,
+    otherExercise
+);
+//create table exercises_equipments (exercise_equipment_id uuid not null, general_exercise_id uuid not null);
+
         var request = request(ComplexFormatType.AMRAP);
         ((ObjectNode) request.at("/stages/0/rounds/0/exercises/0"))
             .put("exerciseId", otherExercise.toString());
