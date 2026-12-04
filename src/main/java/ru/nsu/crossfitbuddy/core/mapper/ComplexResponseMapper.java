@@ -1,6 +1,8 @@
 package ru.nsu.crossfitbuddy.core.mapper;
 
 import org.springframework.stereotype.Component;
+
+import lombok.RequiredArgsConstructor;
 import ru.nsu.crossfitbuddy.core.dto.response.ComplexResponse;
 import ru.nsu.crossfitbuddy.core.dto.response.ExerciseResponse;
 import ru.nsu.crossfitbuddy.core.dto.response.RoundResponse;
@@ -11,7 +13,10 @@ import ru.nsu.crossfitbuddy.core.entity.ComplexRound;
 import java.util.Comparator;
 
 @Component
+@RequiredArgsConstructor
 public class ComplexResponseMapper {
+  private final EquipmentValueMapper equipmentValueMapper;
+
   public ComplexResponse toResponse(Complex s) {
     var rounds = s.getRounds().stream()
         .sorted(Comparator.comparing(ComplexRound::getPosition))
@@ -43,6 +48,7 @@ public class ComplexResponseMapper {
         e.getExercise().getName(),
         e.getPosition(),
         e.getRepetitions(),
+        equipmentValueMapper.toResponseList(e.getEquipmentValues()),
         e.getNotes());
   }
 }
