@@ -5,9 +5,12 @@ import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
+import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
 import jakarta.persistence.OneToMany;
 import jakarta.persistence.Table;
 import lombok.AccessLevel;
@@ -85,6 +88,10 @@ public class Workout {
 
     private String coach;
 
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "source_workout_id", updatable = false)
+    private Workout sourceWorkout;
+
     @Builder.Default
     @OneToMany(mappedBy = "workout", cascade = CascadeType.ALL, orphanRemoval = true)
     @BatchSize(size = 50)
@@ -103,5 +110,10 @@ public class Workout {
     public void addComplex(Complex complex) {
         complexes.add(complex);
         complex.setWorkout(this);
+    }
+
+    public void addParticipant(WorkoutParticipant participant) {
+        participants.add(participant);
+        participant.setWorkout(this);
     }
 }

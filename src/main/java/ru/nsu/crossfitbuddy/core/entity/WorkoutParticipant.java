@@ -31,6 +31,10 @@ public class WorkoutParticipant {
     @JoinColumn(name = "workout_id", nullable = false)
     private Workout workout;
 
+    void setWorkout(Workout workout) {
+        this.workout = workout;
+    }
+
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "trainer_id")
     private UserAccount trainer;

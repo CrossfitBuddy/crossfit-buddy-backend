@@ -540,4 +540,3 @@ class WorkoutExecutionAndCopyIntegrationTest extends AbstractIntegrationTest {
         return workouts.saveAndFlush(workout);
     }
 }
-

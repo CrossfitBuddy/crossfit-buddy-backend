@@ -58,8 +58,9 @@ public class WorkoutController {
 
     @PostMapping
     @Operation(summary = "Создать тренировку",
-        description = "Атлет создаёт свою тренировку с этапами, раундами и упражнениями.")
-    @ActiveRoleIn(UserRole.ATHLETE)
+        description = "Атлет создаёт собственную тренировку. Тренер создаёт собственную тренировку "
+            + "или назначает независимые экземпляры активным подписчикам через athleteIds.")
+    @ActiveRoleIn({UserRole.ATHLETE, UserRole.TRAINER})
     @ApiResponses({
         @ApiResponse(responseCode = "201", description = "Тренировка создана",
             content = @Content(schema = @Schema(implementation = WorkoutResponse.class))),
@@ -67,7 +68,9 @@ public class WorkoutController {
             content = @Content(schema = @Schema(implementation = WorkoutErrorResponse.class))),
         @ApiResponse(responseCode = "401", description = "Требуется авторизация",
             content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
-        @ApiResponse(responseCode = "403", description = "Создание доступно только с ролью атлета",
+        @ApiResponse(responseCode = "403", description = "Активная роль не поддерживает создание или назначение",
+            content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+        @ApiResponse(responseCode = "409", description = "Подписка выбранного атлета не активна",
             content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
         @ApiResponse(responseCode = "415", description = "Запрос должен быть в формате JSON",
             content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
@@ -75,7 +78,7 @@ public class WorkoutController {
     public ResponseEntity<WorkoutResponse> create(
         @Parameter(hidden = true) @AuthenticationPrincipal CurrentUser currentUser,
         @Valid @RequestBody OwnWorkoutRequest request) {
-        var workout = workoutCreationService.createOwn(currentUser, request);
+        var workout = creation.create(currentUser, request);
         var location = ServletUriComponentsBuilder.fromCurrentRequestUri()
             .path("/{id}").buildAndExpand(workout.id()).toUri();
         return ResponseEntity.created(location).body(workout);

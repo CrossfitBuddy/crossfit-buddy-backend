@@ -127,6 +127,11 @@ public class WorkoutService {
                     "Workout in status " + workout.getStatus() + " cannot be deleted");
         }
 
+        if (workoutRepository.existsBySourceWorkout_Id(id)) {
+            throw new ApiException(HttpStatus.CONFLICT, "WORKOUT_NOT_DELETABLE",
+                    "A workout with assigned instances cannot be deleted");
+        }
+
         if (workout.getType() == WorkoutType.SHARED && !confirmSharedDeletion) {
             throw new ApiException(HttpStatus.CONFLICT, "SHARED_DELETE_CONFIRM_REQUIRED",
                     "Shared workout deletion requires explicit confirmation");

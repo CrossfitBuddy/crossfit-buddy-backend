@@ -100,6 +100,19 @@ class WorkoutServiceDeleteTest {
         verify(workoutRepository).delete(w);
     }
 
+    @Test
+    void sourceWithAssignedInstancesIsNotDeleted() {
+        var w = workout(OWNER_ID, WorkoutType.OWN, WorkoutStatus.READY);
+        visible(w);
+        when(workoutRepository.existsBySourceWorkout_Id(WORKOUT_ID)).thenReturn(true);
+
+        assertError(() -> service.delete(WORKOUT_ID, user(OWNER_ID, UserRole.TRAINER), false),
+                HttpStatus.CONFLICT, "WORKOUT_NOT_DELETABLE");
+
+        assertRefreshCalled(w);
+        verify(workoutRepository, never()).delete(any());
+    }
+
     @ParameterizedTest
     @EnumSource(value = WorkoutStatus.class, names = {"IN_PROGRESS", "COMPLETED", "CANCELLED"})
     void ownerCannotDeleteNonDeletableStatus(WorkoutStatus status) {

@@ -29,7 +29,7 @@ public class WorkoutResponseMapper {
                 workout.getTitle(),
                 getDate(workout.getDatetime()),
                 workout.getStatus(),
-                workout.getCreatedBy().equals(userId) ? WorkoutType.OWN : workout.getType(),
+                source(workout, userId),
                 instanceStatus
         );
     }
@@ -47,6 +47,14 @@ public class WorkoutResponseMapper {
                 page.getTotalElements(),
                 page.getTotalPages()
         );
+    }
+
+    private WorkoutType source(Workout workout, UUID userId) {
+        if (workout.getType() == WorkoutType.ASSIGNED
+            && workout.getSourceWorkout() != null) {
+            return WorkoutType.ASSIGNED;
+        }
+        return workout.getCreatedBy().equals(userId) ? WorkoutType.OWN : workout.getType();
     }
 
     public WorkoutDetailsResponse toDetails(Workout w, AthleteWorkoutStatus instanceStatus) {

@@ -12,7 +12,6 @@ public final class Paths {
     public static final String WORKOUTS_COPY = "/copy";
     public static final String WORKOUTS_EXECUTION = "/execution";
 
-
     // trainers and subscriptions
     public static final String TRAINERS = "/v1/trainers";
     public static final String TRAINERS_BY_ID_SUBSCRIPTIONS = "/{trainerId}/subscriptions";
