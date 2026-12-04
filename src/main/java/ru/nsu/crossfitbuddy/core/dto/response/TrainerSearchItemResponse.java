@@ -8,6 +8,7 @@ public record TrainerSearchItemResponse(
     UUID id,
     String displayName,
     String description,
+    UUID subscriptionId,
     SubscriptionStatus subscriptionStatus
 ) {
 }

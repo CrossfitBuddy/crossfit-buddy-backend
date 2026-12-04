@@ -97,6 +97,7 @@ class TrainerSubscriptionIntegrationTest extends AbstractIntegrationTest {
             .andExpect(jsonPath("items[0].id").value(byName.id().toString()))
             .andExpect(jsonPath("items[0].displayName").value("Мария Сильная"))
             .andExpect(jsonPath("items[0].description").value("Тяжёлая атлетика"))
+            .andExpect(jsonPath("items[0].subscriptionId").doesNotExist())
             .andExpect(jsonPath("items[0].subscriptionStatus").doesNotExist());
 
         search(athlete, "функциональный")
@@ -165,7 +166,20 @@ class TrainerSubscriptionIntegrationTest extends AbstractIntegrationTest {
             .andExpect(status().isConflict())
             .andExpect(jsonPath("code").value("SUBSCRIPTION_ALREADY_ACTIVE"));
 
-        terminate(athlete, UserRole.ATHLETE, subscriptionId)
+        var searchResult = search(athlete, "Тимур")
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("items[0].subscriptionId").value(subscriptionId.toString()))
+            .andExpect(jsonPath("items[0].subscriptionStatus").value("ACTIVE"))
+            .andReturn();
+        UUID restoredSubscriptionId = UUID.fromString(
+            json.readTree(searchResult.getResponse().getContentAsString())
+                .path("items")
+                .get(0)
+                .path("subscriptionId")
+                .asText()
+        );
+
+        terminate(athlete, UserRole.ATHLETE, restoredSubscriptionId)
             .andExpect(status().isNoContent());
         terminate(athlete, UserRole.ATHLETE, subscriptionId)
             .andExpect(status().isConflict())
@@ -184,6 +198,7 @@ class TrainerSubscriptionIntegrationTest extends AbstractIntegrationTest {
             .andExpect(jsonPath("status").value("PENDING"));
 
         search(athlete, "Тимур")
+            .andExpect(jsonPath("items[0].subscriptionId").value(subscriptionId.toString()))
             .andExpect(jsonPath("items[0].subscriptionStatus").value("PENDING"));
     }
 

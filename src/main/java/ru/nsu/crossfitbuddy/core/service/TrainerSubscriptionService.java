@@ -49,21 +49,25 @@ public class TrainerSubscriptionService {
             PageRequest.of(page, size)
         );
         var trainerIds = profiles.stream().map(UserProfile::getId).toList();
-        var statuses = trainerIds.isEmpty()
-            ? Map.<UUID, SubscriptionStatus>of()
+        var subscriptionsByTrainerId = trainerIds.isEmpty()
+            ? Map.<UUID, TrainerSubscription>of()
             : subscriptionRepository.findForAthleteAndTrainers(currentUser.id(), trainerIds)
                 .stream()
                 .collect(Collectors.toMap(
                     subscription -> subscription.getTrainer().getId(),
-                    TrainerSubscription::getStatus
+                    Function.identity()
                 ));
         var items = profiles.stream()
-            .map(profile -> new TrainerSearchItemResponse(
-                profile.getId(),
-                profile.getDisplayName(),
-                profile.getAbout(),
-                statuses.get(profile.getId())
-            ))
+            .map(profile -> {
+                var subscription = subscriptionsByTrainerId.get(profile.getId());
+                return new TrainerSearchItemResponse(
+                    profile.getId(),
+                    profile.getDisplayName(),
+                    profile.getAbout(),
+                    subscription == null ? null : subscription.getId(),
+                    subscription == null ? null : subscription.getStatus()
+                );
+            })
             .toList();
         return new TrainerSearchResponse(
             items,
