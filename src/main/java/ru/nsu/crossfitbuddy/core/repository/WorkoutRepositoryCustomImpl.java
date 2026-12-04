@@ -211,14 +211,14 @@ public class WorkoutRepositoryCustomImpl implements WorkoutRepositoryCustom {
 
         if (filter.dateFrom() != null) {
             predicates.add(cb.greaterThanOrEqualTo(
-                root.get("createdAt"),
+                root.get("datetime"),
                 filter.dateFrom()
             ));
         }
 
         if (filter.dateToExclusive() != null) {
             predicates.add(cb.lessThan(
-                root.get("createdAt"),
+                root.get("datetime"),
                 filter.dateToExclusive()
             ));
         }
@@ -240,13 +240,13 @@ public class WorkoutRepositoryCustomImpl implements WorkoutRepositoryCustom {
         WorkoutSortingKey sort
     ) {
         var title = cb.lower(root.get("title"));
-        var createdAt = root.get("createdAt");
+        var datetime = root.get("datetime");
 
         var primary = switch (sort) {
             case TITLE_ASC -> cb.asc(title);
             case TITLE_DESC -> cb.desc(title);
-            case DATE_ASC -> cb.asc(createdAt);
-            case DATE_DESC -> cb.desc(createdAt);
+            case DATE_ASC -> cb.asc(datetime);
+            case DATE_DESC -> cb.desc(datetime);
         };
 
         List<Order> orders = new ArrayList<>();

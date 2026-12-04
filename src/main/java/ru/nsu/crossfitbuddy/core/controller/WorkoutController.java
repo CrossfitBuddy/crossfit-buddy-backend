@@ -49,7 +49,7 @@ import java.util.UUID;
 @RequestMapping(Paths.WORKOUTS)
 @RequiredArgsConstructor
 public class WorkoutController {
-    private final WorkoutService workouts;
+    private final WorkoutService workoutService;
 
     private final WorkoutCreationService creation;
 
@@ -140,7 +140,8 @@ public class WorkoutController {
             page,
             size
         );
-        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(workouts.list(user, request));
+        var workouts = workoutService.list(user, request);
+        return ResponseEntity.ok(workouts);
     }
 
     @GetMapping(Paths.WORKOUTS_BY_ID)
@@ -185,7 +186,7 @@ public class WorkoutController {
         @Parameter(hidden = true)
         @AuthenticationPrincipal
         CurrentUser currentUser) {
-        return ResponseEntity.ok(workouts.findDetails(id, currentUser.id(), UserRole.valueOf(currentUser.activeRole())));
+        return ResponseEntity.ok(workoutService.findDetails(id, currentUser.id(), UserRole.valueOf(currentUser.activeRole())));
     }
 
     @DeleteMapping(Paths.WORKOUTS_BY_ID)
@@ -217,7 +218,7 @@ public class WorkoutController {
             @Parameter(description = "Явное подтверждение удаления SHARED-тренировки со стороны frontend: доступ исчезнет у всех участников")
             @RequestParam(defaultValue = "false", name = Parameters.CONFIRM_SHARED_DELETION) boolean confirmSharedDeletion
     ) {
-        workouts.delete(id, currentUser, confirmSharedDeletion);
+        workoutService.delete(id, currentUser, confirmSharedDeletion);
         return ResponseEntity.noContent().build();
     }
 }

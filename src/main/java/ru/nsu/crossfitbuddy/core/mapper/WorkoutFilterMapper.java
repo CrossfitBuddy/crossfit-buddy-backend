@@ -1,11 +1,10 @@
 package ru.nsu.crossfitbuddy.core.mapper;
 
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
-import ru.nsu.crossfitbuddy.core.exception.ApiException;
 import ru.nsu.crossfitbuddy.core.dto.request.WorkoutFilter;
 import ru.nsu.crossfitbuddy.core.dto.request.WorkoutListRequest;
 import ru.nsu.crossfitbuddy.core.dto.request.WorkoutSortingKey;
+import ru.nsu.crossfitbuddy.core.exception.ValidationException;
 
 import java.time.ZoneOffset;
 import java.util.Arrays;
@@ -17,6 +16,8 @@ import java.util.stream.Collectors;
 @Component
 public class WorkoutFilterMapper {
     public WorkoutFilter toFilter(WorkoutListRequest request) {
+        validateParams(request);
+
         String q = request.q();
         int page = request.page();
         int size = request.size();
@@ -28,10 +29,6 @@ public class WorkoutFilterMapper {
         String search = q == null ? "" : q;
         List<String> words = Arrays.stream(search.split("(?U)\\s+"))
             .filter(word -> !word.isBlank()).toList();
-        if ((long) page * size > Integer.MAX_VALUE) throw invalid("Слишком большое смещение страницы.");
-        if (dateFrom != null && dateTo != null && dateFrom.isAfter(dateTo)) {
-            throw invalid("dateFrom должен быть не позже dateTo.");
-        }
         return new WorkoutFilter(
             words.stream().distinct().map(WorkoutFilterMapper::searchPattern).toList(),
             nonNullValues(statuses),
@@ -52,11 +49,12 @@ public class WorkoutFilterMapper {
         return values == null ? Set.of() : values.stream().filter(Objects::nonNull).collect(Collectors.toSet());
     }
 
-    private static ApiException invalid(String message) {
-        return new ApiException(
-            HttpStatus.BAD_REQUEST,
-            "VALIDATION_ERROR",
-            message
-        );
+    private void validateParams(WorkoutListRequest request) {
+        if ((long) request.page() * request.size() > Integer.MAX_VALUE) {
+            throw new ValidationException("Слишком большое смещение страницы.");
+        }
+        if (request.dateFrom() != null && request.dateTo() != null && request.dateFrom().isAfter(request.dateTo())) {
+            throw new ValidationException("dateFrom должен быть не позже dateTo.");
+        }
     }
 }
