@@ -225,7 +225,6 @@ public class WorkoutCreationService {
             throw new WorkoutValidationException(errors);
         }
       }
-
   private static WorkoutFieldError unknown(String path, String message) {
     return new WorkoutFieldError(path, "UNKNOWN_REFERENCE", message);
   }
