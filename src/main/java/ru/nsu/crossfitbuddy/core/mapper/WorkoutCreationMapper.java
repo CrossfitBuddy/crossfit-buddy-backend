@@ -5,6 +5,7 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
 
 import jakarta.persistence.EntityNotFoundException;
@@ -23,12 +24,14 @@ import ru.nsu.crossfitbuddy.core.entity.ComplexFormatType;
 import ru.nsu.crossfitbuddy.core.entity.ComplexRound;
 import ru.nsu.crossfitbuddy.core.entity.EquipmentValue;
 import ru.nsu.crossfitbuddy.core.entity.Exercise;
+import ru.nsu.crossfitbuddy.core.entity.ExerciseEquipment;
 import ru.nsu.crossfitbuddy.core.entity.PropertyValue;
 import ru.nsu.crossfitbuddy.core.entity.RoundExercise;
 import ru.nsu.crossfitbuddy.core.entity.Workout;
 import ru.nsu.crossfitbuddy.core.entity.WorkoutStage;
 import ru.nsu.crossfitbuddy.core.entity.WorkoutStatus;
 import ru.nsu.crossfitbuddy.core.entity.WorkoutType;
+import ru.nsu.crossfitbuddy.core.exception.ApiException;
 import ru.nsu.crossfitbuddy.core.repository.EquipmentValueRepository;
 import ru.nsu.crossfitbuddy.core.repository.ExerciseEquipmentPropertiesRepository;
 import ru.nsu.crossfitbuddy.core.repository.ExerciseEquipmentRepository;
@@ -83,11 +86,12 @@ public class WorkoutCreationMapper {
         .build();
 
     for (var exercise : request.exercises()) {
-
-      List<EquipmentValue> equipmentsValues = setEquipmentValues(exercise.equipmentValueDTO());
+      var dbExercise = exercises.get(exercise.exerciseId());
+      List<EquipmentValue> equipmentsValues = setEquipmentValues(exercise.equipmentValueDTO(),
+          dbExercise);
 
       round.addExercise(toExercise(exercise, round.getExercises().size() + 1,
-          exercises.get(exercise.exerciseId()), equipmentsValues));
+          dbExercise, equipmentsValues));
     }
     return round;
   }
@@ -140,24 +144,27 @@ public class WorkoutCreationMapper {
 
   @Transactional
   public List<EquipmentValue> setEquipmentValues(
-      List<EquipmentValueDTO> equipmentValueRequests) {
+      List<EquipmentValueDTO> equipmentValueRequests, Exercise exercise) {
     List<EquipmentValue> equipmentValues = equipmentValueRequests.stream()
         .map((equipmentValueRequest) -> {
-          return createEquipmentValue(equipmentValueRequest);
+          return createEquipmentValue(equipmentValueRequest, exercise);
         })
         .collect(Collectors.toList());
     return equipmentValueRepository.saveAll(equipmentValues);
 
   }
 
-  private EquipmentValue createEquipmentValue(EquipmentValueDTO equipmentValueRequest) {
+  private EquipmentValue createEquipmentValue(EquipmentValueDTO equipmentValueRequest,
+      Exercise exercise) {
+    checkExerciseContainThisEquipment(equipmentValueRequest, exercise);
     var eqVal = new EquipmentValue();
 
-    eqVal.setEquipment(exerciseEquipmentRepository.findById(equipmentValueRequest.equipmentId())
-        .orElseThrow(() -> new EntityNotFoundException()));
+    var equipment = exerciseEquipmentRepository.findById(equipmentValueRequest.equipmentId())
+        .orElseThrow(() -> new EntityNotFoundException());
+    eqVal.setEquipment(equipment);
 
-    eqVal.setPropertyValues(createPropertyValues(equipmentValueRequest.propertyValues()));
-    // Нужно поставить round exerce?
+    eqVal
+        .setPropertyValues(createPropertyValues(equipmentValueRequest.propertyValues(), equipment));
 
     eqVal.getPropertyValues().stream().forEach((prv) -> {
       prv.setEquipmentValue(eqVal);
@@ -165,18 +172,42 @@ public class WorkoutCreationMapper {
     return eqVal;
   }
 
-  private List<PropertyValue> createPropertyValues(List<PropertyValueDTO> request) {
+  private List<PropertyValue> createPropertyValues(List<PropertyValueDTO> request,
+      ExerciseEquipment equipment) {
     return request.stream().map((propertyValueReq) -> {
-      return createPropertyValue(propertyValueReq);
+      return createPropertyValue(propertyValueReq, equipment);
     }).collect(Collectors.toList());
 
   }
 
-  private PropertyValue createPropertyValue(PropertyValueDTO request) {
+  private PropertyValue createPropertyValue(PropertyValueDTO request, ExerciseEquipment equipment) {
+    checkEquipmentContainThisProperty(request, equipment);
     var pr = new PropertyValue();
     pr.setValue(request.value());
     pr.setProperty(propertiesRepository.findById(request.propertyId())
         .orElseThrow(() -> new EntityNotFoundException()));
     return pr;
   }
+
+  private void checkEquipmentContainThisProperty(PropertyValueDTO request,
+      ExerciseEquipment equipment) throws ApiException {
+    var count = equipment.getEquipmentProperties().stream()
+        .filter((property) -> property.getId().equals(request.propertyId())).count();
+    if (count == 0) {
+      throw new ApiException(HttpStatus.BAD_REQUEST, "BAD_REQUEST",
+          "Свойство оборудования в запросе не принадлежит оборудованию с id " + equipment.getId());
+    }
+  }
+
+  private void checkExerciseContainThisEquipment(EquipmentValueDTO request,
+      Exercise exercise) throws ApiException {
+    var count = exercise.getExerciseEquipments().stream()
+        .filter((property) -> property.getId().equals(request.equipmentId())).count();
+    if (count == 0) {
+      throw new ApiException(HttpStatus.BAD_REQUEST, "BAD_REQUEST",
+          "Оборудование с id " + request.equipmentId()
+              + " в запросе не принадлежит упражнению с id " + exercise.getId());
+    }
+  }
+
 }

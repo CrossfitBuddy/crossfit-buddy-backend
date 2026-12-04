@@ -11,6 +11,7 @@ import java.nio.charset.StandardCharsets;
 import java.time.OffsetDateTime;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -35,6 +36,7 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
+import jakarta.transaction.Transactional;
 import ru.nsu.crossfitbuddy.core.controller.Paths;
 import ru.nsu.crossfitbuddy.core.dto.request.EquipmentValueDTO;
 import ru.nsu.crossfitbuddy.core.dto.request.PropertyValueDTO;
@@ -63,201 +65,227 @@ import java.util.stream.Stream;
 @DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
 abstract class AbstractWorkoutCreationIntegrationTest extends AbstractIntegrationTest {
 
-    protected static final String ENDPOINT = "/api" + Paths.WORKOUTS;
-  
-    @PersistenceContext
-    private EntityManager entityManager;
+  protected static final String ENDPOINT = "/api" + Paths.WORKOUTS;
 
-    @Autowired ObjectMapper json;
-    @Autowired JdbcTemplate database;
-    @Autowired UserAccountRepository accounts;
-    @Autowired JwtService jwt;
-    @Autowired
-    EquipmentValueRepository equipmentValueRepository;
-    @Autowired ExerciseEquipmentRepository equipmentRepository; 
-  @Autowired GeneralExercisesRepository exercisesRepository;
+  @PersistenceContext
+  private EntityManager entityManager;
 
+  @Autowired
+  ObjectMapper json;
+  @Autowired
+  JdbcTemplate database;
+  @Autowired
+  UserAccountRepository accounts;
+  @Autowired
+  JwtService jwt;
+  @Autowired
+  EquipmentValueRepository equipmentValueRepository;
+  @Autowired
+  ExerciseEquipmentRepository equipmentRepository;
+  @Autowired
+  GeneralExercisesRepository exercisesRepository;
 
-    protected UUID owner;
-    protected UUID exercise;
-    protected UUID propertyId;
-    protected UUID equipment;
-    protected String token;
+  protected UUID owner;
+  protected UUID exercise;
+  protected UUID propertyId;
+  protected UUID equipment;
+  protected String token;
 
-    @BeforeEach
-    void setUp() {
-        owner = account(UserRole.ATHLETE);
-        token = token(owner, UserRole.ATHLETE);
-                database.update(
-            """
+  @BeforeEach
+  @Transactional
+  void setUp() {
+    owner = account(UserRole.ATHLETE);
+    token = token(owner, UserRole.ATHLETE);
+    database.update(
+        """
             insert into workout_stage(id, code, name, position)
             values (1001, 'TEST_WARMUP', 'Test warmup', 0), (1002, 'TEST_WOD', 'Test WOD', 1)
             on conflict (id) do nothing
             """);
-        exercise = database.queryForObject(
-            """
+    exercise = database.queryForObject(
+        """
             insert into exercise(name, description, created_by)
             values ('Own squat', '', ?)
             returning id
             """,
-            UUID.class, owner);
-                var e =  exercisesRepository.findById(exercise).get();
-        var equipment = getExerciseEquipmentWithOneProperty();
-        equipment.setGeneralExercises(List.of(e)); 
-        var dbEquipment = equipmentRepository.save(equipment);
-        this.equipment = dbEquipment.getId();
-        this.propertyId = dbEquipment.getEquipmentProperties().getFirst().getId();
-      }
+        UUID.class, owner);
 
-    public ExerciseEquipment getExerciseEquipmentWithOneProperty() {
-        ExerciseEquipment equipment = new ExerciseEquipment();
+    var e = exercisesRepository.findById(exercise).get();
+    var equipment = getExerciseEquipmentWithOneProperty();
+    equipment.setGeneralExercises(List.of(e));
+    var dbEquipment = equipmentRepository.save(equipment);
 
-        equipment.setName("Test Equipment 2");
+    e.setExerciseEquipments(Set.of(dbEquipment));
 
-        ExerciseEquipmentProperties property = new ExerciseEquipmentProperties();
-        property.setName("weight");
-        property.setMetricsValueType(MetricsValueType.FLOAT);
-        property.setUnit("kg");
+    this.equipment = dbEquipment.getId();
+    this.propertyId = dbEquipment.getEquipmentProperties().getFirst().getId();
+    database.update(
+        """
+            insert into exercises_equipments
+                (exercise_equipment_id, general_exercise_id)
+            values (?, ?)
+            on conflict do nothing
+            """,
+        this.equipment,
+        exercise);
+  }
 
-        equipment.setEquipmentProperties(List.of(property));
+  public ExerciseEquipment getExerciseEquipmentWithOneProperty() {
+    ExerciseEquipment equipment = new ExerciseEquipment();
 
-        return equipment;
-      }
+    equipment.setName("Test Equipment 2");
 
-    protected void assertCommittedResponse(JsonNode body) throws Exception {
-        var expected = json.treeToValue(body, WorkoutResponse.class);
-        String query = new ClassPathResource("sql/read-workout-detail.sql")
-            .getContentAsString(StandardCharsets.UTF_8);
-        String stored = database.queryForObject(query, String.class, expected.id());
-        var actual = json.readValue(stored, WorkoutResponse.class);
-        assertThat(actual)
-            .usingRecursiveComparison()
-            .withComparatorForType(Comparator.comparing(OffsetDateTime::toInstant), OffsetDateTime.class)
-            .withComparatorForType(BigDecimal::compareTo, BigDecimal.class)
-            .isEqualTo(expected);
-        var listRow = database.queryForMap(
-            """
+    ExerciseEquipmentProperties property = new ExerciseEquipmentProperties();
+    property.setName("weight");
+    property.setMetricsValueType(MetricsValueType.FLOAT);
+    property.setUnit("kg");
+    property.setExerciseEquipment(equipment);
+
+    equipment.setEquipmentProperties(List.of(property));
+
+    return equipment;
+  }
+
+  protected void assertCommittedResponse(JsonNode body) throws Exception {
+    var expected = json.treeToValue(body, WorkoutResponse.class);
+    String query = new ClassPathResource("sql/read-workout-detail.sql")
+        .getContentAsString(StandardCharsets.UTF_8);
+    String stored = database.queryForObject(query, String.class, expected.id());
+    var actual = json.readValue(stored, WorkoutResponse.class);
+    assertThat(actual)
+        .usingRecursiveComparison()
+        .withComparatorForType(Comparator.comparing(OffsetDateTime::toInstant),
+            OffsetDateTime.class)
+        .withComparatorForType(BigDecimal::compareTo, BigDecimal.class)
+        .isEqualTo(expected);
+    var listRow = database.queryForMap(
+        """
             select id, title, scheduled_at, type::text as type, status::text as status
             from workout
             where id = ? and created_by = ?
             """,
-            expected.id(), owner);
-        assertThat(listRow.get("id")).isEqualTo(expected.id());
-        assertThat(listRow.get("title")).isEqualTo(expected.name());
-                assertThat(listRow.get("type")).isEqualTo("OWN");
-        assertThat(listRow.get("status")).isEqualTo("READY");
-        assertThat(database.queryForList(
-            """
+        expected.id(), owner);
+    assertThat(listRow.get("id")).isEqualTo(expected.id());
+    assertThat(listRow.get("title")).isEqualTo(expected.name());
+    assertThat(listRow.get("type")).isEqualTo("OWN");
+    assertThat(listRow.get("status")).isEqualTo("READY");
+    assertThat(database.queryForList(
+        """
             select f.type
             from complex s
             join complex_format f on f.type = s.complex_format_type
             where s.workout_id = ?
             order by s.position
             """,
-            String.class, expected.id()))
-            .containsExactlyElementsOf(expected.stages().stream().map(stage -> stage.format().name()).toList());
-    }
+        String.class, expected.id()))
+        .containsExactlyElementsOf(
+            expected.stages().stream().map(stage -> stage.format().name()).toList());
+  }
 
-    protected void assertInvalid(ObjectNode request, String field) throws Exception {
-        var before = counts();
-        create(request, token)
-            .andExpect(status().isBadRequest())
-            .andExpect(jsonPath("code").value("VALIDATION_ERROR"))
-            .andExpect(jsonPath("fieldErrors[*].field", hasItem(field)));
-        assertThat(counts()).isEqualTo(before);
-    }
+  protected void assertInvalid(ObjectNode request, String field) throws Exception {
+    var before = counts();
+    create(request, token)
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("code").value("VALIDATION_ERROR"))
+        .andExpect(jsonPath("fieldErrors[*].field", hasItem(field)));
+    assertThat(counts()).isEqualTo(before);
+  }
 
-    protected ResultActions create(ObjectNode request, String accessToken) throws Exception {
-        return mvc.perform(post(ENDPOINT)
-            .contextPath("/api")
-            .header(HttpHeaders.AUTHORIZATION, "Bearer " + accessToken)
-            .contentType(MediaType.APPLICATION_JSON)
-            .content(json.writeValueAsBytes(request)));
-    }
+  protected ResultActions create(ObjectNode request, String accessToken) throws Exception {
+    return mvc.perform(post(ENDPOINT)
+        .contextPath("/api")
+        .header(HttpHeaders.AUTHORIZATION, "Bearer " + accessToken)
+        .contentType(MediaType.APPLICATION_JSON)
+        .content(json.writeValueAsBytes(request)));
+  }
 
-    protected List<Long> counts() {
-        return Stream.of("workout", "complex", "complex_round", "round_exercise", "workout_participant", "complex_result")
-            .map(table -> database.queryForObject("select count(*) from " + table, Long.class))
-            .toList();
-    }
+  protected List<Long> counts() {
+    return Stream
+        .of("workout", "complex", "complex_round", "round_exercise", "workout_participant",
+            "complex_result")
+        .map(table -> database.queryForObject("select count(*) from " + table, Long.class))
+        .toList();
+  }
 
-    protected ObjectNode request(ComplexFormatType format) {
-        var stage = json.createObjectNode().put("workoutStageId", 1001).put("format", format.name());
-        if (format == ComplexFormatType.AMRAP || format == ComplexFormatType.EMOM) {
-            stage.put("timeLimitSeconds", 1200);
-        }
-        if (format == ComplexFormatType.EMOM) {
-            stage.put("intervalSeconds", 60);
-        }
-        if (format == ComplexFormatType.FOR_TIME) {
-            stage.put("targetRounds", 3);
-        }
-        var round = json.createObjectNode().put("repeatCount", 1);
-        var occurrence = json.createObjectNode()
-            .put("exerciseId", exercise.toString())
-            .put("repetitions", 10);
-occurrence.set(
-    "equipmentValueDTO",
-    json.createArrayNode().add(createEquipmentJson(equipment, propertyId))
-);
-        round.putArray("exercises").add(occurrence);
-        stage.putArray("rounds").add(round);
-        var request = json.createObjectNode().put("datetime", "2026-11-16T18:30:00+07:00");
-        request.putArray("stages").add(stage);
-        return request;
+  protected ObjectNode request(ComplexFormatType format) {
+    var stage = json.createObjectNode().put("workoutStageId", 1001).put("format", format.name());
+    if (format == ComplexFormatType.AMRAP || format == ComplexFormatType.EMOM) {
+      stage.put("timeLimitSeconds", 1200);
     }
+    if (format == ComplexFormatType.EMOM) {
+      stage.put("intervalSeconds", 60);
+    }
+    if (format == ComplexFormatType.FOR_TIME) {
+      stage.put("targetRounds", 3);
+    }
+    var round = json.createObjectNode().put("repeatCount", 1);
+    var occurrence = json.createObjectNode()
+        .put("exerciseId", exercise.toString())
+        .put("repetitions", 10);
+    occurrence.set(
+        "equipmentValueDTO",
+        json.createArrayNode().add(createEquipmentJson(equipment, propertyId)));
+    round.putArray("exercises").add(occurrence);
+    stage.putArray("rounds").add(round);
+    var request = json.createObjectNode().put("datetime", "2026-11-16T18:30:00+07:00");
+    request.putArray("stages").add(stage);
 
-    protected UUID account(UserRole... roles) {
-        UUID id = UUID.randomUUID();
-        database.update(
-            """
+    return request;
+  }
+
+  protected UUID account(UserRole... roles) {
+    UUID id = UUID.randomUUID();
+    database.update(
+        """
             insert into user_account(id, email, password_hash, enabled)
             values (?, ?, 'test-only', true)
             """,
-            id, id + "@example.com");
-        for (UserRole role : roles) {
-            database.update(
-                """
-                insert into user_roles(user_id, role)
-                values (?, cast(? as user_role))
-                """,
-                id, role.name());
-        }
-        return id;
+        id, id + "@example.com");
+    for (UserRole role : roles) {
+      database.update(
+          """
+              insert into user_roles(user_id, role)
+              values (?, cast(? as user_role))
+              """,
+          id, role.name());
     }
+    return id;
+  }
 
-    protected String token(UUID id, UserRole role) {
-        return jwt.issue(accounts.findById(id).orElseThrow(), role).value();
-    }
-    private EquipmentValueDTO getReqest1(UUID equipmentId, UUID property1Id, UUID property2Id) {
-      return new EquipmentValueDTO(
-          equipmentId, // equipmentId
-          List.of(
-              new PropertyValueDTO(
+  protected String token(UUID id, UserRole role) {
+    return jwt.issue(accounts.findById(id).orElseThrow(), role).value();
+  }
 
-                  property1Id,
+  private EquipmentValueDTO getReqest1(UUID equipmentId, UUID property1Id, UUID property2Id) {
+    return new EquipmentValueDTO(
+        equipmentId, // equipmentId
+        List.of(
+            new PropertyValueDTO(
 
-                  75.5 // кг
-              ),
-              new PropertyValueDTO(
-                  property2Id,
-                  1.82 // м
-              )));
-    }
+                property1Id,
 
-public JsonNode createEquipmentJson(UUID equipmentId, UUID property1Id) {
-        ObjectNode json = JsonNodeFactory.instance.objectNode()
-            .put("equipmentId", equipmentId.toString());
+                75.5 // кг
+            ),
+            new PropertyValueDTO(
+                property2Id,
+                1.82 // м
+            )));
+  }
 
-        ArrayNode properties = JsonNodeFactory.instance.arrayNode();
-        
-        // Добавляем первый объект свойства
-        properties.add(JsonNodeFactory.instance.objectNode()
-            .put("propertyId", property1Id.toString())
-            .put("value", 75.5));
-        
-        // Добавляем второй объект свойства
-        
-        json.put("propertyValues", properties);
-        return json;
-    }}
+  public JsonNode createEquipmentJson(UUID equipmentId, UUID property1Id) {
+    ObjectNode json = JsonNodeFactory.instance.objectNode()
+        .put("equipmentId", equipmentId.toString());
+
+    ArrayNode properties = JsonNodeFactory.instance.arrayNode();
+
+    // Добавляем первый объект свойства
+    properties.add(JsonNodeFactory.instance.objectNode()
+        .put("propertyId", property1Id.toString())
+        .put("value", 75.5));
+
+    // Добавляем второй объект свойства
+
+    json.put("propertyValues", properties);
+    return json;
+  }
+}
