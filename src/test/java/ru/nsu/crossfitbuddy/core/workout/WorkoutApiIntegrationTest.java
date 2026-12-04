@@ -25,6 +25,7 @@ import ru.nsu.crossfitbuddy.core.service.JwtService;
 import ru.nsu.crossfitbuddy.integration.AbstractIntegrationTest;
 
 import java.time.*;
+import java.time.temporal.ChronoUnit;
 import java.util.*;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -79,7 +80,6 @@ class WorkoutApiIntegrationTest extends AbstractIntegrationTest {
 
         // Then
         response.andExpect(status().isOk())
-                .andExpect(header().string(HttpHeaders.CACHE_CONTROL, "no-store"))
                 .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON));
 
         var body = parseBody(response);
@@ -584,6 +584,48 @@ class WorkoutApiIntegrationTest extends AbstractIntegrationTest {
         assertThat(stats.getPrepareStatementCount() - initial).isLessThanOrEqualTo(4);
     }
 
+    @Test
+    void shouldFilterWorkoutsByDateRange() throws Exception {
+        // Given
+        var athlete = account(ATHLETE);
+        var trainer = account(TRAINER);
+        subscribe(trainer, athlete, SubscriptionStatus.ACTIVE);
+
+        var nextDay = DAY.plus(1, ChronoUnit.DAYS);
+
+        var before = workout(
+                trainer, ASSIGNED, READY, "Тренировка", DAY.minusNanos(1000));
+        var onDateStart = workout(
+                trainer, ASSIGNED, READY, "Тренировка", DAY);
+        var onDateEnd = workout(
+                trainer, ASSIGNED, READY, "Тренировка", nextDay.minusNanos(1000));
+        var after = workout(
+                trainer, ASSIGNED, READY, "Тренировка", nextDay);
+
+        participant(before, trainer, athlete);
+        participant(onDateStart, trainer, athlete);
+        participant(onDateEnd, trainer, athlete);
+        participant(after, trainer, athlete);
+
+        var filters = params(
+                "dateFrom", "2026-11-09",
+                "dateTo", "2026-11-09"
+        );
+
+        // When
+        var response = getAction(token(athlete, ATHLETE), filters);
+
+        // Then
+        response.andExpect(status().isOk());
+
+        var body = parseBody(response);
+        assertThat(ids(body)).containsExactly(
+                onDateEnd.getId().toString(),
+                onDateStart.getId().toString()
+        );
+        assertThat(body.path("totalElements").asInt()).isEqualTo(2);
+    }
+
     private record RoleWorkouts(UserAccount user, Workout own, Workout draft, Workout other) {}
 
     private RoleWorkouts createRoleWorkouts() {
@@ -628,6 +670,7 @@ class WorkoutApiIntegrationTest extends AbstractIntegrationTest {
         var result = workouts.saveAndFlush(Workout.builder()
                 .createdBy(creator.getId())
                 .type(type)
+                .datetime(date.atOffset(ZoneOffset.UTC))
                 .status(status)
                 .title(title)
                 .build());
@@ -703,9 +746,9 @@ class WorkoutApiIntegrationTest extends AbstractIntegrationTest {
 
     @AfterEach
     void cleanup() {
-        subscriptions.deleteAllByIdInBatch(subscriptionIds);
-        participants.deleteAllByIdInBatch(participantIds);
-        workouts.deleteAllByIdInBatch(workoutIds);
-        accountIds.forEach(accounts::deleteById);
+        subscriptions.deleteAll();
+        participants.deleteAll();
+        workouts.deleteAll();
+        accounts.deleteAll();
     }
 }

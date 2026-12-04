@@ -16,7 +16,7 @@ public record WorkoutSummaryResponse(
     @Schema(description = "Название", nullable = true)
     String title,
 
-    @Schema(description = "Дата создания в UTC")
+    @Schema(description = "Дата проведения тренировки")
     Instant date,
 
     @Schema(description = "Общий статус тренировки")
