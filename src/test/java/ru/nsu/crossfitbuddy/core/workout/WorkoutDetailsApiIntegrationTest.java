@@ -157,7 +157,6 @@ class WorkoutDetailsApiIntegrationTest extends AbstractIntegrationTest {
         assertThat(exerciseJson.path("name").asText()).isEqualTo("Приседания");
         assertThat(exerciseJson.path("position").asInt()).isEqualTo(1);
         assertThat(exerciseJson.path("repetitions").asInt()).isEqualTo(10);
-        
         assertThat(exerciseJson.path("notes").asText()).isEqualTo("Без прыжка");
 
         // Then (materials)
