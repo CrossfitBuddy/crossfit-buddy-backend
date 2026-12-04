@@ -23,7 +23,7 @@ public class WorkoutResponseMapper {
         return new WorkoutSummaryResponse(
                 workout.getId(),
                 workout.getTitle(),
-                workout.getCreatedAt(),
+                workout.getDatetime().toInstant(),
                 workout.getStatus(),
                 workout.getCreatedBy().equals(userId) ? WorkoutType.OWN : workout.getType()
         );
