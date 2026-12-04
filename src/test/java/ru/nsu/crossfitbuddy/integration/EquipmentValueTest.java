@@ -13,6 +13,10 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.transaction.annotation.Transactional;
 import org.testcontainers.junit.jupiter.Testcontainers;
@@ -22,6 +26,7 @@ import jakarta.persistence.PersistenceContext;
 import lombok.extern.slf4j.Slf4j;
 import ru.nsu.crossfitbuddy.core.dto.request.EquipmentValueDTO;
 import ru.nsu.crossfitbuddy.core.dto.request.PropertyValueDTO;
+import ru.nsu.crossfitbuddy.core.entity.Exercise;
 import ru.nsu.crossfitbuddy.core.entity.EquipmentValue;
 import ru.nsu.crossfitbuddy.core.entity.Exercise;
 import ru.nsu.crossfitbuddy.core.entity.ExerciseEquipment;
@@ -85,7 +90,6 @@ class EquipmentValueTest extends AbstractRepositoryTest {
   UserProfileRepository userProfileRepository;
   @Autowired
   JwtService jwt;
-
   @Autowired
   private WorkoutCreationMapper workoutCreationMapper;
 

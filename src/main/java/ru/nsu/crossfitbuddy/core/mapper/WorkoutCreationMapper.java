@@ -1,5 +1,6 @@
 package ru.nsu.crossfitbuddy.core.mapper;
 
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -7,14 +8,13 @@ import java.util.stream.Collectors;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
-import ru.nsu.crossfitbuddy.core.dto.response.WorkoutEditResponse;
-import org.springframework.stereotype.Component;
 
 import jakarta.persistence.EntityNotFoundException;
 import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
 import ru.nsu.crossfitbuddy.core.dto.request.EquipmentValueDTO;
 import ru.nsu.crossfitbuddy.core.dto.request.PropertyValueDTO;
+import ru.nsu.crossfitbuddy.core.dto.response.WorkoutEditResponse;
 import ru.nsu.crossfitbuddy.core.dto.workout.OwnWorkoutRequest;
 import ru.nsu.crossfitbuddy.core.dto.workout.WorkoutExerciseRequest;
 import ru.nsu.crossfitbuddy.core.dto.workout.WorkoutResponse;
@@ -33,10 +33,6 @@ import ru.nsu.crossfitbuddy.core.entity.Workout;
 import ru.nsu.crossfitbuddy.core.entity.WorkoutStage;
 import ru.nsu.crossfitbuddy.core.entity.WorkoutStatus;
 import ru.nsu.crossfitbuddy.core.entity.WorkoutType;
-
-import java.util.Comparator;
-import java.util.Map;
-import java.util.UUID;
 import ru.nsu.crossfitbuddy.core.exception.ApiException;
 import ru.nsu.crossfitbuddy.core.repository.EquipmentValueRepository;
 import ru.nsu.crossfitbuddy.core.repository.ExerciseEquipmentPropertiesRepository;
@@ -240,6 +236,10 @@ public class WorkoutCreationMapper {
 
     eqVal
         .setPropertyValues(createPropertyValues(equipmentValueRequest.propertyValues(), equipment));
+
+    eqVal.getPropertyValues().stream().forEach((prv) -> {
+      prv.setEquipmentValue(eqVal);
+    });
     return eqVal;
   }
 

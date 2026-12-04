@@ -109,12 +109,25 @@ abstract class AbstractWorkoutCreationIntegrationTest extends AbstractIntegratio
             returning id
             """,
         UUID.class, owner);
+
     var e = exercisesRepository.findById(exercise).get();
     var equipment = getExerciseEquipmentWithOneProperty();
     equipment.setGeneralExercises(List.of(e));
     var dbEquipment = equipmentRepository.save(equipment);
+
+    e.setExerciseEquipments(Set.of(dbEquipment));
+
     this.equipment = dbEquipment.getId();
     this.propertyId = dbEquipment.getEquipmentProperties().getFirst().getId();
+    database.update(
+        """
+            insert into exercises_equipments
+                (exercise_equipment_id, general_exercise_id)
+            values (?, ?)
+            on conflict do nothing
+            """,
+        this.equipment,
+        exercise);
   }
 
   public ExerciseEquipment getExerciseEquipmentWithOneProperty() {
@@ -126,6 +139,7 @@ abstract class AbstractWorkoutCreationIntegrationTest extends AbstractIntegratio
     property.setName("weight");
     property.setMetricsValueType(MetricsValueType.FLOAT);
     property.setUnit("kg");
+    property.setExerciseEquipment(equipment);
 
     equipment.setEquipmentProperties(List.of(property));
 
@@ -215,6 +229,7 @@ abstract class AbstractWorkoutCreationIntegrationTest extends AbstractIntegratio
     stage.putArray("rounds").add(round);
     var request = json.createObjectNode().put("datetime", "2026-11-16T18:30:00+07:00");
     request.putArray("stages").add(stage);
+
     return request;
   }
 
