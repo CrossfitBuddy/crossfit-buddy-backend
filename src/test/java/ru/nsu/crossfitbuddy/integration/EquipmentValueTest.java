@@ -42,11 +42,7 @@ import ru.nsu.crossfitbuddy.core.service.GeneralExercisesService;
 import ru.nsu.crossfitbuddy.core.service.WorkoutCreationService;
 
 @Slf4j
-@SpringBootTest(properties = {
-    "app.jwt.secret=MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY="
-})
-@Testcontainers
-class EquipmentValueTest extends AbstractRepositoryTest {
+class EquipmentValueTest extends AbstractIntegrationTest {
   @PersistenceContext
   private EntityManager entityManager;
 
