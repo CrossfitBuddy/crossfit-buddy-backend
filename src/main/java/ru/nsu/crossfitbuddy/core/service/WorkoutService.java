@@ -50,7 +50,9 @@ public class WorkoutService {
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public WorkoutDetailsResponse findDetails(UUID id, UUID userId, UserRole activeRole) {
-        return workoutRepository.findAccessibleById(id, userId, activeRole).map(responseMapper::toDetails).orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "WORKOUT_NOT_FOUND", "Workout not found"));
+        return workoutRepository.findAccessibleById(id, userId, activeRole)
+                .map(responseMapper::toDetails).orElseThrow(
+                        () -> new ApiException(HttpStatus.NOT_FOUND, "WORKOUT_NOT_FOUND", "Workout not found"));
     }
 
     @Transactional
@@ -66,7 +68,7 @@ public class WorkoutService {
             throw new ApiException(HttpStatus.NOT_FOUND, "WORKOUT_NOT_FOUND", "Workout not found");
         }
 
-        workoutPolicy.requireWorkoutDeletion(user, workout);
+        workoutPolicy.requireWorkoutModification(user, workout);
 
         if (!DELETABLE_STATUSES.contains(workout.getStatus())) {
             throw new ApiException(HttpStatus.CONFLICT, "WORKOUT_NOT_DELETABLE",

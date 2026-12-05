@@ -22,18 +22,18 @@ public class WorkoutPolicy {
         }
     }
 
-    public void requireWorkoutDeletion(CurrentUser user, Workout workout) {
+    public void requireWorkoutModification(CurrentUser user, Workout workout) {
         if (user == null) {
             throw new AuthenticationCredentialsNotFoundException("Authentication is required.");
         }
-        boolean isCreator = workout.getCreatedBy().equals(user.id());
 
-        boolean isDeletableType = workout.getType() == WorkoutType.OWN
+        boolean isCreator = workout.getCreatedBy().equals(user.id());
+        boolean isModifiableType = workout.getType() == WorkoutType.OWN
                 || workout.getType() == WorkoutType.SHARED;
 
-        if (!isCreator || !isDeletableType) {
-            throw new ApiException(HttpStatus.FORBIDDEN, "WORKOUT_DELETE_FORBIDDEN",
-                    "Only the creator can delete an OWN or SHARED workout");
+        if (!isCreator || !isModifiableType) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "WORKOUT_MODIFICATION_FORBIDDEN",
+                    "Only the creator can modify an OWN or SHARED workout.");
         }
     }
 }
