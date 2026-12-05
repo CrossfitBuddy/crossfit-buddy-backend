@@ -259,6 +259,14 @@ public class WorkoutRepositoryCustomImpl implements WorkoutRepositoryCustom {
             ));
         }
 
+        if (sort == WorkoutSortingKey.DATE_ASC || sort == WorkoutSortingKey.DATE_DESC) {
+            orders.add(cb.asc(
+                    cb.<Integer>selectCase()
+                            .when(cb.isNull(datetime), 1)
+                            .otherwise(0)
+            ));
+        }
+
         orders.add(primary);
         orders.add(cb.desc(root.get("id")));
 
