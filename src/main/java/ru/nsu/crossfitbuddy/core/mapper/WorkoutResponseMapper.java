@@ -10,6 +10,8 @@ import ru.nsu.crossfitbuddy.core.entity.Complex;
 import ru.nsu.crossfitbuddy.core.entity.Workout;
 import ru.nsu.crossfitbuddy.core.entity.WorkoutType;
 
+import java.time.Instant;
+import java.time.OffsetDateTime;
 import java.util.Comparator;
 import java.util.UUID;
 
@@ -23,10 +25,14 @@ public class WorkoutResponseMapper {
         return new WorkoutSummaryResponse(
                 workout.getId(),
                 workout.getTitle(),
-                workout.getDatetime().toInstant(),
+                getDate(workout.getDatetime()),
                 workout.getStatus(),
                 workout.getCreatedBy().equals(userId) ? WorkoutType.OWN : workout.getType()
         );
+    }
+
+    private Instant getDate(OffsetDateTime datetime) {
+        return datetime != null ? datetime.toInstant() : null;
     }
 
     public WorkoutListResponse toResponse(Page<Workout> page, UUID userId) {
