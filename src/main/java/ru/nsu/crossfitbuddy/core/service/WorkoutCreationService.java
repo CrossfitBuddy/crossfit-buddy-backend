@@ -104,7 +104,11 @@ public class WorkoutCreationService {
 
         validateReferences(request, stages.keySet(), formats.keySet(), exercises.keySet());
 
+        workout.getComplexes().clear();
+        entityManager.flush();
+
         mapper.updateEntity(workout, request, stages, formats, exercises);
+        entityManager.flush();
 
         return mapper.toResponse(workout);
     }

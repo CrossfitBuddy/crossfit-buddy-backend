@@ -35,6 +35,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
@@ -111,6 +112,7 @@ class WorkoutServiceModificationTest {
         verify(creationRepository).lockAvailableExercises(any(), any());
         verify(policy).requireWorkoutModification(currentUser, ownedWorkout);
         verify(entityManager).refresh(ownedWorkout, LockModeType.PESSIMISTIC_WRITE);
+        verify(entityManager, times(2)).flush();
         verify(mapper).updateEntity(eq(ownedWorkout), eq(request), any(), any(), any());
     }
 

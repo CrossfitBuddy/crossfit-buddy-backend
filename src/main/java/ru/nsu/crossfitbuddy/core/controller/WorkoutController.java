@@ -2,6 +2,7 @@ package ru.nsu.crossfitbuddy.core.controller;
 
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.PutMapping;
+import ru.nsu.crossfitbuddy.core.dto.response.WorkoutEditResponse;
 import ru.nsu.crossfitbuddy.core.service.WorkoutCreationService;
 import ru.nsu.crossfitbuddy.core.dto.workout.WorkoutResponse;
 import ru.nsu.crossfitbuddy.core.dto.workout.WorkoutErrorResponse;
@@ -21,7 +22,6 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import lombok.RequiredArgsConstructor;
 import org.springframework.format.annotation.DateTimeFormat;
-import org.springframework.http.CacheControl;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -52,7 +52,7 @@ import java.util.UUID;
 public class WorkoutController {
     private final WorkoutService workoutService;
 
-    private final WorkoutCreationService creation;
+    private final WorkoutCreationService workoutCreationService;
 
     @PostMapping
     @Operation(summary = "Создать тренировку",
@@ -73,7 +73,7 @@ public class WorkoutController {
     public ResponseEntity<WorkoutResponse> create(
         @Parameter(hidden = true) @AuthenticationPrincipal CurrentUser currentUser,
         @Valid @RequestBody OwnWorkoutRequest request) {
-        var workout = creation.createOwn(currentUser, request);
+        var workout = workoutCreationService.createOwn(currentUser, request);
         var location = ServletUriComponentsBuilder.fromCurrentRequestUri()
             .path("/{id}").buildAndExpand(workout.id()).toUri();
         return ResponseEntity.created(location).body(workout);
@@ -190,6 +190,33 @@ public class WorkoutController {
         return ResponseEntity.ok(workoutService.findDetails(id, currentUser.id(), UserRole.valueOf(currentUser.activeRole())));
     }
 
+    @GetMapping(Paths.WORKOUTS_BY_ID_EDIT)
+    @ActiveRoleIn({UserRole.ATHLETE, UserRole.TRAINER, UserRole.ADMIN})
+    @ApiResponses(value = {
+            @ApiResponse(responseCode = "200", description = "Данные для редактирования успешно получены",
+                    content = @Content(schema = @Schema(implementation = WorkoutEditResponse.class))),
+            @ApiResponse(responseCode = "400", description = "Некорректный формат идентификатора (UUID)",
+                    content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+            @ApiResponse(responseCode = "401", description = "Требуется авторизация",
+                    content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+            @ApiResponse(responseCode = "403", description = "Недостаточно прав роли для выполнения операции",
+                    content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+            @ApiResponse(responseCode = "404", description = "Тренировка не найдена, либо не принадлежит пользователю, либо не является собственной (тип OWN). Code: WORKOUT_NOT_FOUND",
+                    content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+            @ApiResponse(responseCode = "409", description = "Текущий статус тренировки запрещает её редактирование. Code: WORKOUT_NOT_EDITABLE",
+                    content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+    })
+    @Operation(summary = "Получение данных тренировки для редактирования")
+    public ResponseEntity<WorkoutEditResponse> getEditable(
+            @Parameter(description = "Идентификатор тренировки", required = true)
+            @PathVariable UUID id,
+
+            @Parameter(hidden = true)
+            @AuthenticationPrincipal CurrentUser currentUser
+    ) {
+        return ResponseEntity.ok(workoutService.getEditable(id, currentUser));
+    }
+
     @PutMapping(Paths.WORKOUTS_BY_ID)
     @Operation(summary = "Обновить тренировку",
             description = "Атлет обновляет свою запланированную тренировку (DRAFT/READY)")
@@ -218,7 +245,7 @@ public class WorkoutController {
             @Valid @RequestBody
             OwnWorkoutRequest request
     ) {
-        WorkoutResponse workout = creation.update(id, currentUser, request);
+        WorkoutResponse workout = workoutCreationService.update(id, currentUser, request);
         return ResponseEntity.ok(workout);
     }
 
