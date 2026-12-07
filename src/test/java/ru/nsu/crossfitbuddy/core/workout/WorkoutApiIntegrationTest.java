@@ -14,6 +14,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.*;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.util.MultiValueMap;
@@ -22,6 +23,7 @@ import ru.nsu.crossfitbuddy.core.dto.request.WorkoutSortingKey;
 import ru.nsu.crossfitbuddy.core.entity.*;
 import ru.nsu.crossfitbuddy.core.repository.*;
 import ru.nsu.crossfitbuddy.core.service.JwtService;
+import ru.nsu.crossfitbuddy.core.service.WorkoutCopyService;
 import ru.nsu.crossfitbuddy.integration.AbstractIntegrationTest;
 
 import java.time.*;
@@ -94,7 +96,8 @@ class WorkoutApiIntegrationTest extends AbstractIntegrationTest {
         assertThat(body.path("items").get(2).path("source").asText()).isEqualTo("SHARED");
         Set<String> fields = new HashSet<>();
         body.path("items").get(0).fieldNames().forEachRemaining(fields::add);
-        assertThat(fields).containsExactlyInAnyOrder("id", "title", "date", "status", "source");
+        assertThat(fields).containsExactlyInAnyOrder("id", "title", "date", "status", "source", "instanceStatus");
+        assertThat(body.path("items").get(0).path("instanceStatus").asText()).isEqualTo("NEW");
     }
 
     @DisplayName("Назначение видно только при активной подписке на тренера из назначения")

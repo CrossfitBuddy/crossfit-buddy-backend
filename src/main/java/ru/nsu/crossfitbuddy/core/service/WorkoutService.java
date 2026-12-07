@@ -9,6 +9,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 import ru.nsu.crossfitbuddy.core.dto.response.WorkoutDetailsResponse;
+import ru.nsu.crossfitbuddy.core.entity.AthleteWorkout;
+import ru.nsu.crossfitbuddy.core.entity.AthleteWorkoutStatus;
 import ru.nsu.crossfitbuddy.core.entity.CurrentUser;
 import ru.nsu.crossfitbuddy.core.entity.UserRole;
 import ru.nsu.crossfitbuddy.core.dto.response.WorkoutListResponse;
@@ -18,10 +20,12 @@ import ru.nsu.crossfitbuddy.core.entity.WorkoutType;
 import ru.nsu.crossfitbuddy.core.exception.ApiException;
 import ru.nsu.crossfitbuddy.core.mapper.WorkoutFilterMapper;
 import ru.nsu.crossfitbuddy.core.mapper.WorkoutResponseMapper;
+import ru.nsu.crossfitbuddy.core.repository.AthleteWorkoutRepository;
 import ru.nsu.crossfitbuddy.core.repository.WorkoutRepository;
 import ru.nsu.crossfitbuddy.core.dto.request.WorkoutListRequest;
 
 import java.util.EnumSet;
+import java.util.HashMap;
 import java.util.Set;
 import java.util.UUID;
 
@@ -32,6 +36,7 @@ public class WorkoutService {
             EnumSet.of(WorkoutStatus.DRAFT, WorkoutStatus.READY);
 
     private final WorkoutRepository workoutRepository;
+    private final AthleteWorkoutRepository athleteWorkoutRepository;
     private final WorkoutFilterMapper filterMapper;
     private final WorkoutResponseMapper responseMapper;
     private final WorkoutPolicy workoutPolicy;
@@ -40,17 +45,48 @@ public class WorkoutService {
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public WorkoutListResponse list(CurrentUser user, WorkoutListRequest request) {
         var filter = filterMapper.toFilter(request);
+        var role = UserRole.valueOf(user.activeRole());
         var page = workoutRepository.findAccessible(
                 user.id(),
-                UserRole.valueOf(user.activeRole()),
+                role,
                 filter
         );
-        return responseMapper.toResponse(page, user.id());
+
+        var statuses = new HashMap<UUID, AthleteWorkoutStatus>();
+        if (role == UserRole.ATHLETE) {
+            page.getContent().forEach(workout ->
+                    statuses.put(workout.getId(), AthleteWorkoutStatus.NEW)
+            );
+
+            var workoutIds = page.getContent().stream()
+                    .map(Workout::getId)
+                    .toList();
+
+            if (!workoutIds.isEmpty()) {
+                athleteWorkoutRepository.findAllByAthlete_IdAndWorkout_IdIn(
+                        user.id(),
+                        workoutIds
+                ).forEach(instance ->
+                        statuses.put(
+                                instance.getWorkout().getId(),
+                                instance.getStatus()
+                        )
+                );
+            }
+        }
+        return responseMapper.toResponse(page, user.id(), statuses);
     }
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public WorkoutDetailsResponse findDetails(UUID id, UUID userId, UserRole activeRole) {
-        return workoutRepository.findAccessibleById(id, userId, activeRole).map(responseMapper::toDetails).orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "WORKOUT_NOT_FOUND", "Workout not found"));
+        var workout = workoutRepository.findAccessibleById(id, userId, activeRole)
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "WORKOUT_NOT_FOUND", "Workout not found"));
+        var instanceStatus = activeRole == UserRole.ATHLETE
+                ? athleteWorkoutRepository.findByWorkout_IdAndAthlete_Id(id, userId)
+                .map(AthleteWorkout::getStatus)
+                .orElse(AthleteWorkoutStatus.NEW)
+                : null;
+        return responseMapper.toDetails(workout, instanceStatus);
     }
 
     @Transactional
