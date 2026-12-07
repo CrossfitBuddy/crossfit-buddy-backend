@@ -50,14 +50,25 @@ class WorkoutCreationAccessIntegrationTest extends AbstractWorkoutCreationIntegr
             UUID.class, stranger, common);
 
           database.update(
-    """
-    insert into exercises_equipments
-        (exercise_equipment_id, general_exercise_id)
-    values (?, ?)
-    """,
-    equipment,
-    otherExercise
-);
+          """
+          insert into exercises_equipments
+              (exercise_equipment_id, general_exercise_id)
+          values (?, ?)
+          """,
+          equipment,
+          otherExercise
+
+      );
+            database.update(
+        """
+            insert into exercises_metrics
+                (exercise_metric_id, general_exercise_id)
+            values (?, ?)
+            on conflict do nothing
+            """,
+        this.metricId,
+        otherExercise);
+
 //create table exercises_equipments (exercise_equipment_id uuid not null, general_exercise_id uuid not null);
 
         var request = request(ComplexFormatType.AMRAP);

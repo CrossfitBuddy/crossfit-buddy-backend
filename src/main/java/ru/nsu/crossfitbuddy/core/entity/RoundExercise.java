@@ -44,6 +44,9 @@ public class RoundExercise {
     @OneToMany(mappedBy = "roundExercises", orphanRemoval = true) 
     private List<EquipmentValue> equipmentValues;
 
+    @OneToMany(mappedBy = "roundExercises", orphanRemoval = true) 
+    private List<MetricValue> metricValues;
+
     @Positive
     @Column(nullable = false)
     private Integer position;

@@ -44,10 +44,12 @@ import ru.nsu.crossfitbuddy.core.dto.workout.WorkoutResponse;
 import ru.nsu.crossfitbuddy.core.entity.ComplexFormatType;
 import ru.nsu.crossfitbuddy.core.entity.ExerciseEquipment;
 import ru.nsu.crossfitbuddy.core.entity.ExerciseEquipmentProperties;
+import ru.nsu.crossfitbuddy.core.entity.ExercisesMetrics;
 import ru.nsu.crossfitbuddy.core.entity.MetricsValueType;
 import ru.nsu.crossfitbuddy.core.entity.UserRole;
 import ru.nsu.crossfitbuddy.core.repository.EquipmentValueRepository;
 import ru.nsu.crossfitbuddy.core.repository.ExerciseEquipmentRepository;
+import ru.nsu.crossfitbuddy.core.repository.ExerciseMetricRepository;
 import ru.nsu.crossfitbuddy.core.repository.GeneralExercisesRepository;
 import ru.nsu.crossfitbuddy.core.repository.UserAccountRepository;
 import ru.nsu.crossfitbuddy.core.service.JwtService;
@@ -85,10 +87,14 @@ abstract class AbstractWorkoutCreationIntegrationTest extends AbstractIntegratio
   @Autowired
   GeneralExercisesRepository exercisesRepository;
 
+  @Autowired
+  ExerciseMetricRepository metricRepository;
+
   protected UUID owner;
   protected UUID exercise;
   protected UUID propertyId;
   protected UUID equipment;
+  protected UUID metricId;
   protected String token;
 
   @BeforeEach
@@ -128,6 +134,21 @@ abstract class AbstractWorkoutCreationIntegrationTest extends AbstractIntegratio
             """,
         this.equipment,
         exercise);
+    var metric = createMetric();
+    var dbMetric = metricRepository.save(metric);
+    this.metricId = dbMetric.getId();
+
+    database.update(
+        """
+            insert into exercises_metrics
+                (exercise_metric_id, general_exercise_id)
+            values (?, ?)
+            on conflict do nothing
+            """,
+        this.metricId,
+        exercise);
+    // create table exercises_metrics (exercise_metric_id uuid not null,
+    // general_exercise_id uuid not null);
   }
 
   public ExerciseEquipment getExerciseEquipmentWithOneProperty() {
@@ -144,6 +165,15 @@ abstract class AbstractWorkoutCreationIntegrationTest extends AbstractIntegratio
     equipment.setEquipmentProperties(List.of(property));
 
     return equipment;
+  }
+
+  public ExercisesMetrics createMetric() {
+    ExercisesMetrics m = new ExercisesMetrics();
+    m.setMetricCode("sdf");
+    m.setMetricsValueType(MetricsValueType.FLOAT);
+    m.setUnit("кг");
+    m.setName("name");
+    return m;
   }
 
   protected void assertCommittedResponse(JsonNode body) throws Exception {
@@ -225,6 +255,10 @@ abstract class AbstractWorkoutCreationIntegrationTest extends AbstractIntegratio
     occurrence.set(
         "equipmentValueDTO",
         json.createArrayNode().add(createEquipmentJson(equipment, propertyId)));
+    occurrence.set(
+        "metricValues",
+        json.createArrayNode().add(createMetricValueJson(metricId, 10)));
+
     round.putArray("exercises").add(occurrence);
     stage.putArray("rounds").add(round);
     var request = json.createObjectNode().put("datetime", "2026-11-16T18:30:00+07:00");
@@ -286,6 +320,13 @@ abstract class AbstractWorkoutCreationIntegrationTest extends AbstractIntegratio
     // Добавляем второй объект свойства
 
     json.put("propertyValues", properties);
+    return json;
+  }
+
+  public JsonNode createMetricValueJson(UUID metricId, double value) {
+    ObjectNode json = JsonNodeFactory.instance.objectNode()
+        .put("metricId", metricId.toString())
+        .put("value", value);
     return json;
   }
 }

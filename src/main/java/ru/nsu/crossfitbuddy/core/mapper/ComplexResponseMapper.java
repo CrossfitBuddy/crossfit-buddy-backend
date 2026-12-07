@@ -16,6 +16,7 @@ import java.util.Comparator;
 @RequiredArgsConstructor
 public class ComplexResponseMapper {
   private final EquipmentValueMapper equipmentValueMapper;
+  private final MetricValueMapper metricValueMapper;
 
   public ComplexResponse toResponse(Complex s) {
     var rounds = s.getRounds().stream()
@@ -49,6 +50,7 @@ public class ComplexResponseMapper {
         e.getPosition(),
         e.getRepetitions(),
         equipmentValueMapper.toResponseList(e.getEquipmentValues()),
+        metricValueMapper.toResponseList(e.getMetricValues()),
         e.getNotes());
   }
 }
