@@ -18,7 +18,7 @@ public record WorkoutExerciseRequest(
 
     @Positive @JsonDeserialize(using = WholeNumberDeserializer.class) Integer repetitions,
 
-    List<EquipmentValueDTO> equipmentValueDTO,
+    List<EquipmentValueDTO> equipmentValues,
 
     String notes) {
   @JsonAnySetter
