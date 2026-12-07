@@ -223,7 +223,7 @@ abstract class AbstractWorkoutCreationIntegrationTest extends AbstractIntegratio
         .put("exerciseId", exercise.toString())
         .put("repetitions", 10);
     occurrence.set(
-        "equipmentValueDTO",
+        "equipmentValues",
         json.createArrayNode().add(createEquipmentJson(equipment, propertyId)));
     round.putArray("exercises").add(occurrence);
     stage.putArray("rounds").add(round);

@@ -16,7 +16,7 @@ select jsonb_build_object(
                             'parameters', jsonb_build_object(
     'exerciseId', e.exercise_id,
     'repetitions', e.repetitions,
-    'equipmentValueDTO', coalesce(
+    'equipmentValues', coalesce(
         (
             select jsonb_agg(
                 jsonb_build_object(

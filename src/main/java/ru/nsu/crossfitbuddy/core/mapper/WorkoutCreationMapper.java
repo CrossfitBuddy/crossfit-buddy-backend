@@ -127,7 +127,7 @@ private final EquipmentValueMapper equipmentValueMapper;
 
     for (var exercise : request.exercises()) {
       var dbExercise = exercises.get(exercise.exerciseId());
-      List<EquipmentValue> equipmentsValues = setEquipmentValues(exercise.equipmentValueDTO(),
+      List<EquipmentValue> equipmentsValues = setEquipmentValues(exercise.equipmentValues(),
           dbExercise);
 
       round.addExercise(toExercise(exercise, round.getExercises().size() + 1,
