@@ -20,6 +20,8 @@ public record WorkoutExerciseRequest(
 
     List<EquipmentValueDTO> equipmentValues,
 
+    List<MetricValueDTO> metricValues,
+
     String notes) {
   @JsonAnySetter
   public void rejectUnknownProperty(String name, Object value) {

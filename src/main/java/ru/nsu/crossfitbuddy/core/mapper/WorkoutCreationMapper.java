@@ -15,6 +15,7 @@ import lombok.RequiredArgsConstructor;
 import ru.nsu.crossfitbuddy.core.dto.request.EquipmentValueDTO;
 import ru.nsu.crossfitbuddy.core.dto.request.PropertyValueDTO;
 import ru.nsu.crossfitbuddy.core.dto.response.WorkoutEditResponse;
+import ru.nsu.crossfitbuddy.core.dto.workout.MetricValueDTO;
 import ru.nsu.crossfitbuddy.core.dto.workout.OwnWorkoutRequest;
 import ru.nsu.crossfitbuddy.core.dto.workout.WorkoutExerciseRequest;
 import ru.nsu.crossfitbuddy.core.dto.workout.WorkoutResponse;
@@ -27,6 +28,7 @@ import ru.nsu.crossfitbuddy.core.entity.ComplexRound;
 import ru.nsu.crossfitbuddy.core.entity.EquipmentValue;
 import ru.nsu.crossfitbuddy.core.entity.Exercise;
 import ru.nsu.crossfitbuddy.core.entity.ExerciseEquipment;
+import ru.nsu.crossfitbuddy.core.entity.MetricValue;
 import ru.nsu.crossfitbuddy.core.entity.PropertyValue;
 import ru.nsu.crossfitbuddy.core.entity.RoundExercise;
 import ru.nsu.crossfitbuddy.core.entity.Workout;
@@ -37,16 +39,21 @@ import ru.nsu.crossfitbuddy.core.exception.ApiException;
 import ru.nsu.crossfitbuddy.core.repository.EquipmentValueRepository;
 import ru.nsu.crossfitbuddy.core.repository.ExerciseEquipmentPropertiesRepository;
 import ru.nsu.crossfitbuddy.core.repository.ExerciseEquipmentRepository;
+import ru.nsu.crossfitbuddy.core.repository.ExerciseMetricRepository;
+import ru.nsu.crossfitbuddy.core.repository.MetricValueRepository;
 import ru.nsu.crossfitbuddy.core.repository.PropertyValueRepository;
 
 @Component
 @RequiredArgsConstructor
 public class WorkoutCreationMapper {
   private final EquipmentValueMapper equipmentValueMapper;
+  private final MetricValueMapper metricValueMapper;
   private final PropertyValueRepository propertyValueRepository;
   private final EquipmentValueRepository equipmentValueRepository;
+  private final MetricValueRepository metricValueRepository;
   private final ExerciseEquipmentPropertiesRepository propertiesRepository;
   private final ExerciseEquipmentRepository exerciseEquipmentRepository;
+  private final ExerciseMetricRepository exerciseMetricRepository;
 
   private static final Comparator<Integer> BY_POSITION = Comparator
       .nullsLast(Comparator.naturalOrder());
@@ -128,25 +135,31 @@ public class WorkoutCreationMapper {
       var dbExercise = exercises.get(exercise.exerciseId());
       List<EquipmentValue> equipmentsValues = setEquipmentValues(exercise.equipmentValues(),
           dbExercise);
+      List<MetricValue> metricValues = createValidMetricValues(exercise.metricValues(), dbExercise);
 
-      round.addExercise(toExercise(exercise, round.getExercises().size() + 1,
-          dbExercise, equipmentsValues));
+      var roundExercise = toExercise(exercise, round.getExercises().size() + 1,
+          dbExercise, equipmentsValues, metricValues);
+
+      setRoundExerciseToEquipmentValue(equipmentsValues, roundExercise);
+
+      setRoundExerciseToMetricValue(metricValues, roundExercise);
+
+      round.addExercise(roundExercise);
     }
     return round;
   }
 
   private RoundExercise toExercise(WorkoutExerciseRequest request, int position, Exercise exercise,
-      List<EquipmentValue> equipmentValues) {
+      List<EquipmentValue> equipmentValues, List<MetricValue> metricValues) {
     var roundExerc = RoundExercise.builder()
         .position(position)
         .exercise(exercise)
         .repetitions(request.repetitions())
         .equipmentValues(equipmentValues)
+        .metricValues(metricValues)
         .notes(request.notes())
         .build();
-    equipmentValues.stream().forEach((equipmentValue) -> {
-      equipmentValue.setRoundExercises(roundExerc);
-    });
+
     return roundExerc;
   }
 
@@ -209,7 +222,9 @@ public class WorkoutCreationMapper {
   private WorkoutResponse.Exercise toExerciseResponse(RoundExercise exercise) {
     var parameters = new WorkoutExerciseRequest(exercise.getExercise().getId(),
         exercise.getRepetitions(),
-        equipmentValueMapper.toResponseList(exercise.getEquipmentValues()), exercise.getNotes());
+        equipmentValueMapper.toResponseList(exercise.getEquipmentValues()),
+        metricValueMapper.toResponseList(exercise.getMetricValues()),
+        exercise.getNotes());
     return new WorkoutResponse.Exercise(exercise.getId(), exercise.getPosition(), parameters);
   }
 
@@ -260,6 +275,43 @@ public class WorkoutCreationMapper {
     return pr;
   }
 
+  private void setRoundExerciseToEquipmentValue(List<EquipmentValue> equipmentValues,
+      RoundExercise roundExerc) {
+    equipmentValues.stream().forEach((equipmentValue) -> {
+      equipmentValue.setRoundExercises(roundExerc);
+    });
+  }
+
+  private void setRoundExerciseToMetricValue(List<MetricValue> metricValues,
+      RoundExercise roundExerc) {
+    metricValues.stream().forEach((metricValue) -> {
+      metricValue.setRoundExercises(roundExerc);
+    });
+  }
+
+  @Transactional
+  public List<MetricValue> createValidMetricValues(List<MetricValueDTO> metricValueDTOs,
+      Exercise exercises) {
+
+    return metricValueRepository.saveAll(
+        metricValueDTOs.stream().map((dto) -> {
+          return createValidMetricValue(dto, exercises);
+        }).collect(Collectors.toList()));
+
+  }
+
+  private MetricValue createValidMetricValue(MetricValueDTO metricValueDTO,
+      Exercise exercise) {
+
+    checkExerciseContainThisMetrics(metricValueDTO, exercise);
+
+    return new MetricValue().builder()
+        .value(metricValueDTO.value())
+        .metric(exerciseMetricRepository.findById(metricValueDTO.metricId())
+            .orElseThrow(() -> new EntityNotFoundException("metric entity not found")))
+        .build();
+  }
+
   private void checkEquipmentContainThisProperty(PropertyValueDTO request,
       ExerciseEquipment equipment) throws ApiException {
     var count = equipment.getEquipmentProperties().stream()
@@ -277,6 +329,17 @@ public class WorkoutCreationMapper {
     if (count == 0) {
       throw new ApiException(HttpStatus.BAD_REQUEST, "BAD_REQUEST",
           "Оборудование с id " + request.equipmentId()
+              + " в запросе не принадлежит упражнению с id " + exercise.getId());
+    }
+  }
+
+  private void checkExerciseContainThisMetrics(MetricValueDTO request,
+      Exercise exercise) throws ApiException {
+    var count = exercise.getExercisesMetrics().stream()
+        .filter((metric) -> metric.getId().equals(request.metricId())).count();
+    if (count == 0) {
+      throw new ApiException(HttpStatus.BAD_REQUEST, "BAD_REQUEST",
+          "метрика с id " + request.metricId()
               + " в запросе не принадлежит упражнению с id " + exercise.getId());
     }
   }
