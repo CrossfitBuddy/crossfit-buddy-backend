@@ -17,6 +17,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.transaction.annotation.Transactional;
 import org.testcontainers.junit.jupiter.Testcontainers;
@@ -26,11 +27,13 @@ import jakarta.persistence.PersistenceContext;
 import lombok.extern.slf4j.Slf4j;
 import ru.nsu.crossfitbuddy.core.dto.request.EquipmentValueDTO;
 import ru.nsu.crossfitbuddy.core.dto.request.PropertyValueDTO;
-import ru.nsu.crossfitbuddy.core.entity.Exercise;
+import ru.nsu.crossfitbuddy.core.dto.workout.MetricValueDTO;
 import ru.nsu.crossfitbuddy.core.entity.EquipmentValue;
 import ru.nsu.crossfitbuddy.core.entity.Exercise;
 import ru.nsu.crossfitbuddy.core.entity.ExerciseEquipment;
 import ru.nsu.crossfitbuddy.core.entity.ExerciseEquipmentProperties;
+import ru.nsu.crossfitbuddy.core.entity.ExercisesMetrics;
+import ru.nsu.crossfitbuddy.core.entity.MetricValue;
 import ru.nsu.crossfitbuddy.core.entity.MetricsValueType;
 import ru.nsu.crossfitbuddy.core.entity.UserAccount;
 import ru.nsu.crossfitbuddy.core.entity.UserProfile;
@@ -39,10 +42,13 @@ import ru.nsu.crossfitbuddy.core.mapper.EquipmentValueMapper;
 import ru.nsu.crossfitbuddy.core.mapper.GeneralExerciseMapper;
 import ru.nsu.crossfitbuddy.core.mapper.WorkoutCreationMapper;
 import ru.nsu.crossfitbuddy.core.repository.AbstractRepositoryTest;
+import ru.nsu.crossfitbuddy.core.mapper.MetricValueMapper;
 import ru.nsu.crossfitbuddy.core.repository.EquipmentValueRepository;
 import ru.nsu.crossfitbuddy.core.repository.ExerciseEquipmentPropertiesRepository;
 import ru.nsu.crossfitbuddy.core.repository.ExerciseEquipmentRepository;
+import ru.nsu.crossfitbuddy.core.repository.ExerciseMetricRepository;
 import ru.nsu.crossfitbuddy.core.repository.GeneralExercisesRepository;
+import ru.nsu.crossfitbuddy.core.repository.MetricValueRepository;
 import ru.nsu.crossfitbuddy.core.repository.UserAccountRepository;
 import ru.nsu.crossfitbuddy.core.repository.UserProfileRepository;
 import ru.nsu.crossfitbuddy.core.service.JwtService;
@@ -82,10 +88,19 @@ class EquipmentValueTest extends AbstractRepositoryTest {
   EquipmentValueMapper equipmentValueMapper;
 
   @Autowired
+  MetricValueMapper metricValueMapper;
+
+  @Autowired
   GeneralExercisesRepository generalExercisesRepository;
 
   @Autowired
   EquipmentValueRepository equipmentValueRepository;
+  @Autowired
+  ExerciseMetricRepository metricRepository;
+
+  @Autowired
+  MetricValueRepository metricValueRepository;
+
   @Autowired
   UserProfileRepository userProfileRepository;
   @Autowired
@@ -188,6 +203,33 @@ class EquipmentValueTest extends AbstractRepositoryTest {
     assertEquals(expected, dbEqValueResp);
   }
 
+  @Test
+  @Transactional
+  public void Should_SaveCorrectMetricValue_WhenCallServiceMethod() throws Exception {
+    exec = generalExercisesRepository.findById(exercise).get();
+
+    var metric = getMetric();
+    var dbMetric = metricRepository.save(metric);
+
+    var req = getMetricValueReq(metric.getId());
+
+    exec.setExercisesMetrics(Set.of(metric));
+
+    List<MetricValue> saved = workoutCreationMapper.createValidMetricValues(List.of(req), exec);
+
+    var dbEqValue = metricValueRepository.findById(saved.getFirst().getId()).get();
+    var dbEqValueResp = metricValueMapper.toResponse(dbEqValue);
+
+    MetricValueDTO expected = new MetricValueDTO(dbEqValue.getId(), req.metricId(), req.value());
+
+    assertEquals(expected, dbEqValueResp);
+  }
+
+  private ExercisesMetrics getMetric() {
+    return ExercisesMetrics.builder().name("name").unit("kh")
+        .metricsValueType(MetricsValueType.FLOAT).metricCode("sdf").build();
+  }
+
   private EquipmentValueDTO getReqest1(UUID equipmentId, UUID property1Id, UUID property2Id) {
     // Тестовые данные для EquipmentValueRequest
     return new EquipmentValueDTO(
@@ -203,6 +245,10 @@ class EquipmentValueTest extends AbstractRepositoryTest {
                 property2Id,
                 1.82 // м
             )));
+  }
+
+  private MetricValueDTO getMetricValueReq(UUID metricId) {
+    return new MetricValueDTO(null, metricId, 20);
   }
 
   private EquipmentValueDTO getReqest2(UUID equipmentId, UUID property1Id) {
@@ -227,7 +273,6 @@ class EquipmentValueTest extends AbstractRepositoryTest {
                 75.5)));
   }
 
-  // Возвращает объект с двумя свойствами (как в вашем примере)
   public ExerciseEquipment getExerciseEquipmentWithTwoProperties() {
     ExerciseEquipment equipment = new ExerciseEquipment();
     equipment.setName("Test Equipment 1");
