@@ -9,6 +9,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import java.util.ArrayList;
 import java.util.EnumSet;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
@@ -71,25 +72,26 @@ public class WorkoutCreationService {
   private final ExerciseEquipmentPropertiesRepository propertiesRepository;
   private final ExerciseEquipmentRepository exerciseEquipmentRepository;
 
-    @Transactional
-    public WorkoutResponse createOwn(CurrentUser user, @NotNull @Valid OwnWorkoutRequest request) {
-        policy.requireOwnWorkoutCreation(user);
-        var stages = workouts.lockStages(request.stages().stream()
-            .map(WorkoutStageRequest::workoutStageId).collect(Collectors.toSet())).stream()
-            .collect(Collectors.toMap(WorkoutStage::getId, Function.identity()));
-        var formats = workouts.lockFormats(request.stages().stream()
-            .map(WorkoutStageRequest::format).collect(Collectors.toSet())).stream()
-            .collect(Collectors.toMap(ComplexFormat::getType, Function.identity()));
-        var exerciseIds = request.stages().stream().flatMap(stage -> stage.rounds().stream())
-            .flatMap(round -> round.exercises().stream()).map(WorkoutExerciseRequest::exerciseId)
-            .collect(Collectors.toSet());
-        var exercises = workouts.lockAvailableExercises(exerciseIds, user.id()).stream()
-            .collect(Collectors.toMap(Exercise::getId, Function.identity()));
-        validateReferences(request, stages.keySet(), formats.keySet(), exercises.keySet());
-        var workout = mapper.toEntity(user.id(), request, stages, formats, exercises);
-        workouts.save(workout);
-        return mapper.toResponse(workout);
-    }
+  @Transactional
+  public WorkoutResponse createOwn(CurrentUser user, @NotNull
+  @Valid OwnWorkoutRequest request) {
+    policy.requireOwnWorkoutCreation(user);
+    var stages = workouts.lockStages(request.stages().stream()
+        .map(WorkoutStageRequest::workoutStageId).collect(Collectors.toSet())).stream()
+        .collect(Collectors.toMap(WorkoutStage::getId, Function.identity()));
+    var formats = workouts.lockFormats(request.stages().stream()
+        .map(WorkoutStageRequest::format).collect(Collectors.toSet())).stream()
+        .collect(Collectors.toMap(ComplexFormat::getType, Function.identity()));
+    var exerciseIds = request.stages().stream().flatMap(stage -> stage.rounds().stream())
+        .flatMap(round -> round.exercises().stream()).map(WorkoutExerciseRequest::exerciseId)
+        .collect(Collectors.toSet());
+    var exercises = workouts.lockAvailableExercises(exerciseIds, user.id()).stream()
+        .collect(Collectors.toMap(Exercise::getId, Function.identity()));
+    validateReferences(request, stages.keySet(), formats.keySet(), exercises.keySet());
+    var workout = mapper.toEntity(user.id(), request, stages, formats, exercises);
+    workouts.save(workout);
+    return mapper.toResponse(workout);
+  }
 
     @Transactional
     public WorkoutResponse update(UUID id, CurrentUser user, @NotNull @Valid OwnWorkoutRequest request) {
@@ -161,7 +163,6 @@ public class WorkoutCreationService {
             throw new WorkoutValidationException(errors);
         }
       }
-
   private static WorkoutFieldError unknown(String path, String message) {
     return new WorkoutFieldError(path, "UNKNOWN_REFERENCE", message);
   }

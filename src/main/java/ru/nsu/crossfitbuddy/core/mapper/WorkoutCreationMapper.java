@@ -1,5 +1,6 @@
 package ru.nsu.crossfitbuddy.core.mapper;
 
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -7,13 +8,14 @@ import java.util.stream.Collectors;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
-import ru.nsu.crossfitbuddy.core.dto.response.WorkoutEditResponse;
 
 import jakarta.persistence.EntityNotFoundException;
 import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
 import ru.nsu.crossfitbuddy.core.dto.request.EquipmentValueDTO;
 import ru.nsu.crossfitbuddy.core.dto.request.PropertyValueDTO;
+import ru.nsu.crossfitbuddy.core.dto.response.WorkoutEditResponse;
+import ru.nsu.crossfitbuddy.core.dto.workout.MetricValueDTO;
 import ru.nsu.crossfitbuddy.core.dto.workout.OwnWorkoutRequest;
 import ru.nsu.crossfitbuddy.core.dto.workout.WorkoutExerciseRequest;
 import ru.nsu.crossfitbuddy.core.dto.workout.WorkoutResponse;
@@ -26,78 +28,82 @@ import ru.nsu.crossfitbuddy.core.entity.ComplexRound;
 import ru.nsu.crossfitbuddy.core.entity.EquipmentValue;
 import ru.nsu.crossfitbuddy.core.entity.Exercise;
 import ru.nsu.crossfitbuddy.core.entity.ExerciseEquipment;
+import ru.nsu.crossfitbuddy.core.entity.MetricValue;
 import ru.nsu.crossfitbuddy.core.entity.PropertyValue;
 import ru.nsu.crossfitbuddy.core.entity.RoundExercise;
 import ru.nsu.crossfitbuddy.core.entity.Workout;
 import ru.nsu.crossfitbuddy.core.entity.WorkoutStage;
 import ru.nsu.crossfitbuddy.core.entity.WorkoutStatus;
 import ru.nsu.crossfitbuddy.core.entity.WorkoutType;
-
-import java.util.Comparator;
-import java.util.Map;
-import java.util.UUID;
 import ru.nsu.crossfitbuddy.core.exception.ApiException;
 import ru.nsu.crossfitbuddy.core.repository.EquipmentValueRepository;
 import ru.nsu.crossfitbuddy.core.repository.ExerciseEquipmentPropertiesRepository;
 import ru.nsu.crossfitbuddy.core.repository.ExerciseEquipmentRepository;
+import ru.nsu.crossfitbuddy.core.repository.ExerciseMetricRepository;
+import ru.nsu.crossfitbuddy.core.repository.MetricValueRepository;
 import ru.nsu.crossfitbuddy.core.repository.PropertyValueRepository;
 
 @Component
 @RequiredArgsConstructor
 public class WorkoutCreationMapper {
-private final EquipmentValueMapper equipmentValueMapper;
+  private final EquipmentValueMapper equipmentValueMapper;
+  private final MetricValueMapper metricValueMapper;
   private final PropertyValueRepository propertyValueRepository;
   private final EquipmentValueRepository equipmentValueRepository;
+  private final MetricValueRepository metricValueRepository;
   private final ExerciseEquipmentPropertiesRepository propertiesRepository;
   private final ExerciseEquipmentRepository exerciseEquipmentRepository;
+  private final ExerciseMetricRepository exerciseMetricRepository;
 
-    private static final Comparator<Integer> BY_POSITION =
-            Comparator.nullsLast(Comparator.naturalOrder());
+  private static final Comparator<Integer> BY_POSITION = Comparator
+      .nullsLast(Comparator.naturalOrder());
 
-    public Workout toEntity(UUID owner, OwnWorkoutRequest request, Map<Integer, WorkoutStage> stages,
-                            Map<ComplexFormatType, ComplexFormat> formats, Map<UUID, Exercise> exercises) {
-        var workout = Workout.builder()
-            .title(request.name()).description(request.description()).coach(request.coach())
-            .datetime(request.datetime()).durationSeconds(request.durationSeconds())
-            .createdBy(owner).type(WorkoutType.OWN).status(WorkoutStatus.READY).build();
+  public Workout toEntity(UUID owner, OwnWorkoutRequest request, Map<Integer, WorkoutStage> stages,
+      Map<ComplexFormatType, ComplexFormat> formats, Map<UUID, Exercise> exercises) {
+    var workout = Workout.builder()
+        .title(request.name()).description(request.description()).coach(request.coach())
+        .datetime(request.datetime()).durationSeconds(request.durationSeconds())
+        .createdBy(owner).type(WorkoutType.OWN).status(WorkoutStatus.READY).build();
 
-        addComplexes(workout, request, stages, formats, exercises);
-        return workout;
+    addComplexes(workout, request, stages, formats, exercises);
+    return workout;
+  }
+
+  public WorkoutEditResponse toEditResponse(Workout workout) {
+    var stages = workout.getComplexes().stream()
+        .sorted(Comparator.comparing(Complex::getPosition, BY_POSITION))
+        .map(this::toStageRequest)
+        .toList();
+
+    return new WorkoutEditResponse(
+        workout.getTitle(),
+        workout.getDescription(),
+        workout.getCoach(),
+        workout.getDatetime(),
+        workout.getDurationSeconds(),
+        stages);
+  }
+
+  public void updateEntity(Workout workout, OwnWorkoutRequest request,
+      Map<Integer, WorkoutStage> stages,
+      Map<ComplexFormatType, ComplexFormat> formats, Map<UUID, Exercise> exercises) {
+    workout.setTitle(request.name());
+    workout.setDescription(request.description());
+    workout.setDatetime(request.datetime());
+    workout.setDurationSeconds(request.durationSeconds());
+    workout.setCoach(request.coach());
+
+    addComplexes(workout, request, stages, formats, exercises);
+  }
+
+  private void addComplexes(Workout workout, OwnWorkoutRequest request,
+      Map<Integer, WorkoutStage> stages,
+      Map<ComplexFormatType, ComplexFormat> formats, Map<UUID, Exercise> exercises) {
+    for (var stage : request.stages()) {
+      var complex = toComplex(stage, workout.getComplexes().size() + 1,
+          stages.get(stage.workoutStageId()), formats.get(stage.format()), exercises);
+      workout.addComplex(complex);
     }
-
-    public WorkoutEditResponse toEditResponse(Workout workout) {
-        var stages = workout.getComplexes().stream()
-                .sorted(Comparator.comparing(Complex::getPosition, BY_POSITION))
-                .map(this::toStageRequest)
-                .toList();
-
-        return new WorkoutEditResponse(
-                workout.getTitle(),
-                workout.getDescription(),
-                workout.getCoach(),
-                workout.getDatetime(),
-                workout.getDurationSeconds(),
-                stages);
-    }
-
-    public void updateEntity(Workout workout, OwnWorkoutRequest request, Map<Integer, WorkoutStage> stages,
-                             Map<ComplexFormatType, ComplexFormat> formats, Map<UUID, Exercise> exercises) {
-        workout.setTitle(request.name());
-        workout.setDescription(request.description());
-        workout.setDatetime(request.datetime());
-        workout.setDurationSeconds(request.durationSeconds());
-        workout.setCoach(request.coach());
-
-        addComplexes(workout, request, stages, formats, exercises);
-    }
-
-    private void addComplexes(Workout workout, OwnWorkoutRequest request, Map<Integer, WorkoutStage> stages,
-                              Map<ComplexFormatType, ComplexFormat> formats, Map<UUID, Exercise> exercises) {
-        for (var stage : request.stages()) {
-            var complex = toComplex(stage, workout.getComplexes().size() + 1,
-                    stages.get(stage.workoutStageId()), formats.get(stage.format()), exercises);
-            workout.addComplex(complex);
-        }
   }
 
   private Complex toComplex(WorkoutStageRequest request, int position, WorkoutStage stage,
@@ -129,25 +135,31 @@ private final EquipmentValueMapper equipmentValueMapper;
       var dbExercise = exercises.get(exercise.exerciseId());
       List<EquipmentValue> equipmentsValues = setEquipmentValues(exercise.equipmentValues(),
           dbExercise);
+      List<MetricValue> metricValues = createValidMetricValues(exercise.metricValues(), dbExercise);
 
-      round.addExercise(toExercise(exercise, round.getExercises().size() + 1,
-          dbExercise, equipmentsValues));
+      var roundExercise = toExercise(exercise, round.getExercises().size() + 1,
+          dbExercise, equipmentsValues, metricValues);
+
+      setRoundExerciseToEquipmentValue(equipmentsValues, roundExercise);
+
+      setRoundExerciseToMetricValue(metricValues, roundExercise);
+
+      round.addExercise(roundExercise);
     }
     return round;
   }
 
   private RoundExercise toExercise(WorkoutExerciseRequest request, int position, Exercise exercise,
-      List<EquipmentValue> equipmentValues) {
+      List<EquipmentValue> equipmentValues, List<MetricValue> metricValues) {
     var roundExerc = RoundExercise.builder()
         .position(position)
         .exercise(exercise)
         .repetitions(request.repetitions())
         .equipmentValues(equipmentValues)
+        .metricValues(metricValues)
         .notes(request.notes())
         .build();
-    equipmentValues.stream().forEach((equipmentValue) -> {
-      equipmentValue.setRoundExercises(roundExerc);
-    });
+
     return roundExerc;
   }
 
@@ -175,41 +187,45 @@ private final EquipmentValueMapper equipmentValueMapper;
         exercises);
   }
 
-    private WorkoutStageRequest toStageRequest(Complex complex) {
-        var rounds = complex.getRounds().stream()
-                .sorted(Comparator.comparing(ComplexRound::getPosition, BY_POSITION))
-                .map(this::toRoundRequest)
-                .toList();
+  private WorkoutStageRequest toStageRequest(Complex complex) {
+    var rounds = complex.getRounds().stream()
+        .sorted(Comparator.comparing(ComplexRound::getPosition, BY_POSITION))
+        .map(this::toRoundRequest)
+        .toList();
 
-        return new WorkoutStageRequest(
-                complex.getWorkoutStage().getId(),
-                complex.getComplexFormat().getType(),
-                complex.getTimeLimitSeconds(),
-                complex.getIntervalSeconds(),
-                complex.getTargetRounds(),
-                rounds);
-    }
+    return new WorkoutStageRequest(
+        complex.getWorkoutStage().getId(),
+        complex.getComplexFormat().getType(),
+        complex.getTimeLimitSeconds(),
+        complex.getIntervalSeconds(),
+        complex.getTargetRounds(),
+        rounds);
+  }
 
-    private WorkoutRoundRequest toRoundRequest(ComplexRound round) {
-        var exercises = round.getExercises().stream()
-                .sorted(Comparator.comparing(RoundExercise::getPosition, BY_POSITION))
-                .map(this::toExerciseRequest)
-                .toList();
+  private WorkoutRoundRequest toRoundRequest(ComplexRound round) {
+    var exercises = round.getExercises().stream()
+        .sorted(Comparator.comparing(RoundExercise::getPosition, BY_POSITION))
+        .map(this::toExerciseRequest)
+        .toList();
 
-        return new WorkoutRoundRequest(round.getRepeatCount(), exercises);
-    }
+    return new WorkoutRoundRequest(round.getRepeatCount(), exercises);
+  }
 
-    private WorkoutExerciseRequest toExerciseRequest(RoundExercise re) {
-        return new WorkoutExerciseRequest(
-                re.getExercise().getId(),
-                re.getRepetitions(),
-      equipmentValueMapper.toResponseList(re.getEquipmentValues()),
-                re.getNotes());
-    }
+  private WorkoutExerciseRequest toExerciseRequest(RoundExercise re) {
+    return new WorkoutExerciseRequest(
+        re.getExercise().getId(),
+        re.getRepetitions(),
+        equipmentValueMapper.toResponseList(re.getEquipmentValues()),
+        metricValueMapper.toResponseList(re.getMetricValues()),
+        re.getNotes());
+  }
+
   private WorkoutResponse.Exercise toExerciseResponse(RoundExercise exercise) {
     var parameters = new WorkoutExerciseRequest(exercise.getExercise().getId(),
         exercise.getRepetitions(),
-        equipmentValueMapper.toResponseList(exercise.getEquipmentValues()), exercise.getNotes());
+        equipmentValueMapper.toResponseList(exercise.getEquipmentValues()),
+        metricValueMapper.toResponseList(exercise.getMetricValues()),
+        exercise.getNotes());
     return new WorkoutResponse.Exercise(exercise.getId(), exercise.getPosition(), parameters);
   }
 
@@ -260,6 +276,43 @@ private final EquipmentValueMapper equipmentValueMapper;
     return pr;
   }
 
+  private void setRoundExerciseToEquipmentValue(List<EquipmentValue> equipmentValues,
+      RoundExercise roundExerc) {
+    equipmentValues.stream().forEach((equipmentValue) -> {
+      equipmentValue.setRoundExercises(roundExerc);
+    });
+  }
+
+  private void setRoundExerciseToMetricValue(List<MetricValue> metricValues,
+      RoundExercise roundExerc) {
+    metricValues.stream().forEach((metricValue) -> {
+      metricValue.setRoundExercises(roundExerc);
+    });
+  }
+
+  @Transactional
+  public List<MetricValue> createValidMetricValues(List<MetricValueDTO> metricValueDTOs,
+      Exercise exercises) {
+
+    return metricValueRepository.saveAll(
+        metricValueDTOs.stream().map((dto) -> {
+          return createValidMetricValue(dto, exercises);
+        }).collect(Collectors.toList()));
+
+  }
+
+  private MetricValue createValidMetricValue(MetricValueDTO metricValueDTO,
+      Exercise exercise) {
+
+    checkExerciseContainThisMetrics(metricValueDTO, exercise);
+
+    return new MetricValue().builder()
+        .value(metricValueDTO.value())
+        .metric(exerciseMetricRepository.findById(metricValueDTO.metricId())
+            .orElseThrow(() -> new EntityNotFoundException("metric entity not found")))
+        .build();
+  }
+
   private void checkEquipmentContainThisProperty(PropertyValueDTO request,
       ExerciseEquipment equipment) throws ApiException {
     var count = equipment.getEquipmentProperties().stream()
@@ -277,6 +330,17 @@ private final EquipmentValueMapper equipmentValueMapper;
     if (count == 0) {
       throw new ApiException(HttpStatus.BAD_REQUEST, "BAD_REQUEST",
           "Оборудование с id " + request.equipmentId()
+              + " в запросе не принадлежит упражнению с id " + exercise.getId());
+    }
+  }
+
+  private void checkExerciseContainThisMetrics(MetricValueDTO request,
+      Exercise exercise) throws ApiException {
+    var count = exercise.getExercisesMetrics().stream()
+        .filter((metric) -> metric.getId().equals(request.metricId())).count();
+    if (count == 0) {
+      throw new ApiException(HttpStatus.BAD_REQUEST, "BAD_REQUEST",
+          "метрика с id " + request.metricId()
               + " в запросе не принадлежит упражнению с id " + exercise.getId());
     }
   }

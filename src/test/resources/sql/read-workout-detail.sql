@@ -41,6 +41,20 @@ select jsonb_build_object(
         ),
         '[]'::jsonb
     ),
+    'metricValues', coalesce(
+    (
+        select jsonb_agg(
+            jsonb_build_object(
+                'id', mv.id,
+                'metricId', mv.metric_id,
+                'value', mv.value
+            )
+        )
+        from metric_value mv
+        where mv.round_exercises_id = e.id
+    ),
+    '[]'::jsonb
+),
     'notes', e.notes
 )                        ) order by e.position)
                         from round_exercise e where e.round_id = r.id

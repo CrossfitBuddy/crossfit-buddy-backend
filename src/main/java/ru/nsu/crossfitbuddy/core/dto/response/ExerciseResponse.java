@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.UUID;
 
 import ru.nsu.crossfitbuddy.core.dto.request.EquipmentValueDTO;
+import ru.nsu.crossfitbuddy.core.dto.workout.MetricValueDTO;
 import ru.nsu.crossfitbuddy.core.entity.EquipmentValue;
 
 public record ExerciseResponse(
@@ -13,5 +14,6 @@ public record ExerciseResponse(
     int position,
     Integer repetitions,
     List<EquipmentValueDTO> equipmentValues,
+    List<MetricValueDTO> metricValues,
     String notes) {
 }

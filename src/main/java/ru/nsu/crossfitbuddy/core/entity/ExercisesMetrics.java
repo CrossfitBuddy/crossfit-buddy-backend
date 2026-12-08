@@ -13,13 +13,19 @@ import jakarta.persistence.Id;
 import jakarta.persistence.ManyToMany;
 import jakarta.persistence.Table;
 import jakarta.validation.constraints.Pattern;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
 import lombok.Getter;
+import lombok.NoArgsConstructor;
 import lombok.Setter;
 
 @Getter
 @Entity
 @Setter
 @Table(name = "exercise_metric")
+@Builder 
+@AllArgsConstructor 
+@NoArgsConstructor 
 public class ExercisesMetrics {
 
     @Id
