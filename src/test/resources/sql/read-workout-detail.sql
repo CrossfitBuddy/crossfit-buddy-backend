@@ -14,12 +14,35 @@ select jsonb_build_object(
                         select jsonb_agg(jsonb_build_object(
                             'id', e.id, 'position', e.position,
                             'parameters', jsonb_build_object(
-                                'exerciseId', e.exercise_id, 'repetitions', e.repetitions,
-                                'weightKg', e.weight_kg, 'durationSeconds', e.duration_seconds,
-                                'distanceMeters', e.distance_meters, 'heightCm', e.height_cm,
-                                'notes', e.notes
+    'exerciseId', e.exercise_id,
+    'repetitions', e.repetitions,
+    'equipmentValues', coalesce(
+        (
+            select jsonb_agg(
+                jsonb_build_object(
+                    'equipmentId', ev.equipment_id,
+                    'propertyValues', coalesce(
+                        (
+                            select jsonb_agg(
+                                jsonb_build_object(
+                                    'propertyId', pv.property_id,
+                                    'value', pv.value
+                                )
                             )
-                        ) order by e.position)
+                            from property_value pv
+                            where pv.equipment_value_id = ev.id
+                        ),
+                        '[]'::jsonb
+                    )
+                )
+            )
+            from equipment_value ev
+            where ev.round_exercises_id = e.id
+        ),
+        '[]'::jsonb
+    ),
+    'notes', e.notes
+)                        ) order by e.position)
                         from round_exercise e where e.round_id = r.id
                     )
                 ) order by r.position)

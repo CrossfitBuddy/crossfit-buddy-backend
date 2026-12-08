@@ -39,7 +39,7 @@ public final class Paths {
     public static final String AUTH_PASSWORD_RECOVERY_REQUEST = "/password/request";
     public static final String AUTH_PASSWORD_RECOVERY_CONFIRM = "/password/confirm";
 
-    // files
+  // files
     public static final String FILES = "/v1/files";
     public static final String FILES_UPPLOAD = "/upload-url";
     public static final String FILES_DOWNLOAD = "/{fileId}/download-url";
@@ -53,6 +53,7 @@ public final class Paths {
     // email (тестовый)
     public static final String EMAIL = "/send-email";
 
+   
     public static final String GENERAL_EXERCISES = "v1/general-exercises";
     public static final String GENERAL_EXERCISES_SET = "/set";
     public static final String GENERAL_EXERCISES_UPDATE = "/update";
@@ -61,4 +62,7 @@ public final class Paths {
     public static final String GENERAL_EXERCISES_GET_EXERCISES = "/get/all-exercises";
     public static final String GENERAL_EXERCISES_CATALOG = "/catalog";
     public static final String GENERAL_EXERCISES_DETAILS = "/{id}";
+    public static final String GENERAL_EXERCISES_EQUIPMENT_BY_ID = "get/equipment/{id}";
+    public static final String GENERAL_EXERCISES_CREATE_EQUIPMENT_VALUE = "set/exercise-values";
+
 }
