@@ -203,10 +203,7 @@ private final EquipmentValueMapper equipmentValueMapper;
         return new WorkoutExerciseRequest(
                 re.getExercise().getId(),
                 re.getRepetitions(),
-                re.getWeightKg(),
-                re.getDurationSeconds(),
-                re.getDistanceMeters(),
-                re.getHeightCm(),
+      equipmentValueMapper.toResponseList(re.getEquipmentValues()),
                 re.getNotes());
     }
   private WorkoutResponse.Exercise toExerciseResponse(RoundExercise exercise) {
