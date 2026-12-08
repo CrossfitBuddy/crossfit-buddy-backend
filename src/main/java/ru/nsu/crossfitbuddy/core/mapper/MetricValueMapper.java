@@ -12,8 +12,8 @@ import ru.nsu.crossfitbuddy.core.entity.MetricValue;
 public interface MetricValueMapper {
 
   @Mapping(source = "metric.id", target = "metricId")
-  MetricValueDTO toResponse(MetricValue equipmentValue);
+  MetricValueDTO toResponse(MetricValue metricValue);
 
-  List<MetricValueDTO> toResponseList(List<MetricValue> equipmentValue);
+  List<MetricValueDTO> toResponseList(List<MetricValue> metricValue);
 
 }

@@ -216,6 +216,7 @@ public class WorkoutCreationMapper {
         re.getExercise().getId(),
         re.getRepetitions(),
         equipmentValueMapper.toResponseList(re.getEquipmentValues()),
+        metricValueMapper.toResponseList(re.getMetricValues()),
         re.getNotes());
   }
 

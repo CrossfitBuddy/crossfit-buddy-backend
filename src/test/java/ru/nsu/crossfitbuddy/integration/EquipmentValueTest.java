@@ -41,7 +41,6 @@ import ru.nsu.crossfitbuddy.core.entity.UserRole;
 import ru.nsu.crossfitbuddy.core.mapper.EquipmentValueMapper;
 import ru.nsu.crossfitbuddy.core.mapper.GeneralExerciseMapper;
 import ru.nsu.crossfitbuddy.core.mapper.WorkoutCreationMapper;
-import ru.nsu.crossfitbuddy.core.repository.AbstractRepositoryTest;
 import ru.nsu.crossfitbuddy.core.mapper.MetricValueMapper;
 import ru.nsu.crossfitbuddy.core.repository.EquipmentValueRepository;
 import ru.nsu.crossfitbuddy.core.repository.ExerciseEquipmentPropertiesRepository;
@@ -58,7 +57,7 @@ import ru.nsu.crossfitbuddy.core.service.JwtService;
     "app.jwt.secret=MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY="
 })
 @Testcontainers
-class EquipmentValueTest extends AbstractRepositoryTest {
+class EquipmentValueTest extends AbstractIntegrationTest {
   @PersistenceContext
   private EntityManager entityManager;
 
