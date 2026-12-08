@@ -2,6 +2,7 @@ package ru.nsu.crossfitbuddy.core.dto.response;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
 import io.swagger.v3.oas.annotations.media.Schema;
+import ru.nsu.crossfitbuddy.core.entity.AthleteWorkoutStatus;
 import ru.nsu.crossfitbuddy.core.entity.WorkoutStatus;
 import ru.nsu.crossfitbuddy.core.entity.WorkoutType;
 import java.time.Instant;
@@ -23,5 +24,9 @@ public record WorkoutSummaryResponse(
     WorkoutStatus status,
 
     @Schema(description = "Источник относительно текущего пользователя")
-    WorkoutType source
+    WorkoutType source,
+
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    @Schema(description = "Статус экземпляра атлета")
+    AthleteWorkoutStatus instanceStatus
 ) {}

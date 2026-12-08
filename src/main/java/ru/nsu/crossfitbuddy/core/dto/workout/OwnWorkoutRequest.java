@@ -12,6 +12,7 @@ import ru.nsu.crossfitbuddy.core.dto.workout.json.WholeNumberDeserializer;
 
 import java.time.OffsetDateTime;
 import java.util.List;
+import java.util.UUID;
 
 @Schema(additionalProperties = Schema.AdditionalPropertiesValue.FALSE)
 public record OwnWorkoutRequest(
@@ -27,7 +28,10 @@ public record OwnWorkoutRequest(
     Integer durationSeconds,
 
     @NotEmpty
-    List<@NotNull @Valid WorkoutStageRequest> stages
+    List<@NotNull @Valid WorkoutStageRequest> stages,
+
+    @Schema(description = "Атлеты для назначения; пустое или отсутствующее поле создаёт собственную тренировку")
+    List<@NotNull UUID> athleteIds
 ) {
     @JsonAnySetter
     public void rejectUnknownProperty(String name, Object value) {

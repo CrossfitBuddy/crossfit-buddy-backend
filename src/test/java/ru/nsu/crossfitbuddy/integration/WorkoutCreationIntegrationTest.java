@@ -150,6 +150,8 @@ class WorkoutCreationIntegrationTest extends AbstractWorkoutCreationIntegrationT
             .andExpect(jsonPath("paths['/v1/workouts'].post.responses['400']").exists())
             .andExpect(jsonPath("components.schemas.OwnWorkoutRequest.properties.datetime.format").value("date-time"))
             .andExpect(jsonPath("components.schemas.OwnWorkoutRequest.properties.durationSeconds").exists())
+            .andExpect(jsonPath("components.schemas.OwnWorkoutRequest.properties.athleteIds.items.format")
+                .value("uuid"))
             .andExpect(jsonPath("components.schemas.WorkoutStageRequest.properties.params").doesNotExist())
             .andExpect(jsonPath("components.schemas.WorkoutStageRequest.properties.targetRounds").exists());
     }

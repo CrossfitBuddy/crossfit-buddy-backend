@@ -1,8 +1,10 @@
 package ru.nsu.crossfitbuddy.core.controller;
 
+import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import ru.nsu.crossfitbuddy.core.dto.response.WorkoutEditResponse;
+import ru.nsu.crossfitbuddy.core.service.WorkoutCopyService;
 import ru.nsu.crossfitbuddy.core.service.WorkoutCreationService;
 import ru.nsu.crossfitbuddy.core.dto.workout.WorkoutResponse;
 import ru.nsu.crossfitbuddy.core.dto.workout.WorkoutErrorResponse;
@@ -51,13 +53,14 @@ import java.util.UUID;
 @RequiredArgsConstructor
 public class WorkoutController {
     private final WorkoutService workoutService;
-
-    private final WorkoutCreationService workoutCreationService;
+    private final WorkoutCreationService creation;
+    private final WorkoutCopyService copyService;
 
     @PostMapping
     @Operation(summary = "Создать тренировку",
-        description = "Атлет создаёт свою тренировку с этапами, раундами и упражнениями.")
-    @ActiveRoleIn(UserRole.ATHLETE)
+        description = "Атлет создаёт собственную тренировку. Тренер создаёт собственную тренировку "
+            + "или назначает независимые экземпляры активным подписчикам через athleteIds.")
+    @ActiveRoleIn({UserRole.ATHLETE, UserRole.TRAINER})
     @ApiResponses({
         @ApiResponse(responseCode = "201", description = "Тренировка создана",
             content = @Content(schema = @Schema(implementation = WorkoutResponse.class))),
@@ -65,7 +68,9 @@ public class WorkoutController {
             content = @Content(schema = @Schema(implementation = WorkoutErrorResponse.class))),
         @ApiResponse(responseCode = "401", description = "Требуется авторизация",
             content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
-        @ApiResponse(responseCode = "403", description = "Создание доступно только с ролью атлета",
+        @ApiResponse(responseCode = "403", description = "Активная роль не поддерживает создание или назначение",
+            content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+        @ApiResponse(responseCode = "409", description = "Подписка выбранного атлета не активна",
             content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
         @ApiResponse(responseCode = "415", description = "Запрос должен быть в формате JSON",
             content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
@@ -73,7 +78,7 @@ public class WorkoutController {
     public ResponseEntity<WorkoutResponse> create(
         @Parameter(hidden = true) @AuthenticationPrincipal CurrentUser currentUser,
         @Valid @RequestBody OwnWorkoutRequest request) {
-        var workout = workoutCreationService.createOwn(currentUser, request);
+        var workout = creation.create(currentUser, request);
         var location = ServletUriComponentsBuilder.fromCurrentRequestUri()
             .path("/{id}").buildAndExpand(workout.id()).toUri();
         return ResponseEntity.created(location).body(workout);
@@ -245,7 +250,7 @@ public class WorkoutController {
             @Valid @RequestBody
             OwnWorkoutRequest request
     ) {
-        WorkoutResponse workout = workoutCreationService.update(id, currentUser, request);
+        WorkoutResponse workout = creation.update(id, currentUser, request);
         return ResponseEntity.ok(workout);
     }
 
@@ -281,5 +286,35 @@ public class WorkoutController {
     ) {
         workoutService.delete(id, currentUser, confirmSharedDeletion);
         return ResponseEntity.noContent().build();
+    }
+
+    @PostMapping(Paths.WORKOUTS_BY_ID + Paths.WORKOUTS_COPY)
+    @Operation(summary = "Скопировать доступную тренировку",
+            description = "Создаёт собственную копию доступной тренировки атлета. "
+                    + "Копируются настройки, комплексы, раунды, упражнения и инвентарь. "
+                    + "Копия принадлежит атлету, имеет тип OWN и статус READY. "
+                    + "Для копии создаётся новый экземпляр атлета со статусом NEW. "
+                    + "Назначение и результаты исходной тренировки не изменяются.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "201", description = "Тренировка успешно скопирована",
+                    content = @Content(schema = @Schema(implementation = WorkoutDetailsResponse.class))),
+            @ApiResponse(responseCode = "400", description = "Некорректный идентификатор тренировки",
+                    content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+            @ApiResponse(responseCode = "401", description = "Требуется действующий JWT",
+                    content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+            @ApiResponse(responseCode = "403", description = "Копирование доступно только пользователю с ролью ATHLETE ",
+                    content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+            @ApiResponse(responseCode = "404", description = "Тренировка не найдена или недоступна атлету",
+                    content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+            @ApiResponse(responseCode = "409", description = "Исходная тренировка находится в состоянии, не допускающем копирование",
+                    content = @Content(schema = @Schema(implementation = ErrorResponse.class)))})
+    @ActiveRoleIn(UserRole.ATHLETE)
+    public ResponseEntity<WorkoutDetailsResponse> copy(
+            @Parameter(description = "Идентификатор исходной тренировки", required = true)
+            @PathVariable UUID id,
+            @Parameter(hidden = true)
+            @AuthenticationPrincipal CurrentUser user) {
+        var response = copyService.copy(id, user);
+        return ResponseEntity.status(HttpStatus.CREATED).body(response);
     }
 }

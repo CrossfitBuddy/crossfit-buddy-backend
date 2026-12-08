@@ -47,8 +47,8 @@ public class WorkoutCreationRepository {
             .getResultList();
     }
 
-    public void save(Workout workout) {
-        entityManager.persist(workout);
+    public void saveAll(List<Workout> workouts) {
+        workouts.forEach(entityManager::persist);
         entityManager.flush();
     }
 }
