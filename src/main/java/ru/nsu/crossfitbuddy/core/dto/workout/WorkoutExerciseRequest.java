@@ -3,6 +3,7 @@ package ru.nsu.crossfitbuddy.core.dto.workout;
 import com.fasterxml.jackson.annotation.JsonAnySetter;
 import com.fasterxml.jackson.databind.annotation.JsonDeserialize;
 import io.swagger.v3.oas.annotations.media.Schema;
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
 import ru.nsu.crossfitbuddy.core.dto.request.EquipmentValueDTO;
@@ -18,9 +19,9 @@ public record WorkoutExerciseRequest(
 
     @Positive @JsonDeserialize(using = WholeNumberDeserializer.class) Integer repetitions,
 
-    List<EquipmentValueDTO> equipmentValues,
+    @NotNull List<@Valid EquipmentValueDTO> equipmentValues,
 
-    List<MetricValueDTO> metricValues,
+    @NotNull List<@Valid MetricValueDTO> metricValues,
 
     String notes) {
   @JsonAnySetter

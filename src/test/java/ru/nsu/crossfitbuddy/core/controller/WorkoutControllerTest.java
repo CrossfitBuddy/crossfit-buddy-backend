@@ -120,8 +120,13 @@ class WorkoutControllerTest {
                             "repeatCount": 3,
                             "exercises": [
                                 {
-                                    "exerciseId": "144c2152-33c9-4196-8064-4c43c06955a5"
+                                    "exerciseId": "144c2152-33c9-4196-8064-4c43c06955a5",
+                                    "equipmentValues": [{
+                                        "equipmentId": "144c2152-33c9-4196-8064-4c43c06955a5",
+                                        "propertyValues": []}],   
+                                    "metricValues": [{"metricId": "144c2152-33c9-4196-8064-4c43c06955a5", "value":2}]
                                 }
+
                             ]
                         }
                     ]
