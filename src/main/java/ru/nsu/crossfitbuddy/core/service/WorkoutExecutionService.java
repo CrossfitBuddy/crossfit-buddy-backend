@@ -39,14 +39,15 @@ public class WorkoutExecutionService {
 
     @Transactional
     public WorkoutExecutionResponse start(UUID workoutId, UUID userId, UserRole role) {
-        var athlete = users.findById(userId)
-                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "USER_NOT_FOUND", "User not found"));
-
         if (role != UserRole.ATHLETE) {
             throw new ApiException(HttpStatus.FORBIDDEN, "ATHLETE_ROLE_REQUIRED", "Only athlete can start workout");
         }
 
-        var workout = workouts.findAccessibleById(workoutId, userId, role).orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "WORKOUT_NOT_FOUND", "Workout not found"));
+        var athlete = users.findByIdForUpdate(userId)
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "USER_NOT_FOUND", "User not found"));
+
+        var workout = workouts.findAccessibleById(workoutId, userId, role)
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "WORKOUT_NOT_FOUND", "Workout not found"));
 
         if (workout.getStatus() != WorkoutStatus.READY) {
             throw new ApiException(HttpStatus.CONFLICT, "WORKOUT_NOT_STARTABLE", "Workout is not ready");
@@ -121,7 +122,7 @@ public class WorkoutExecutionService {
 
     @Transactional
     public void cancel(UUID workoutId, UUID userId) {
-        users.findById(userId).orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND,
+        users.findByIdForUpdate(userId).orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND,
                 "USER_NOT_FOUND", "User not found"));
 
         var athleteWorkout = athleteWorkouts.findByWorkout_IdAndAthlete_Id(workoutId, userId)

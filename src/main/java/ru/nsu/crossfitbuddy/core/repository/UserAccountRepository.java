@@ -25,6 +25,10 @@ public interface UserAccountRepository extends JpaRepository<UserAccount, UUID> 
     @Query("select account from UserAccount account where account.email = :email")
     Optional<UserAccount> findByEmailForUpdate(@Param("email") String email);
 
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select u from UserAccount u where u.id = :id")
+    Optional<UserAccount> findByIdForUpdate(@Param("id") UUID id);
+
     @EntityGraph(attributePaths = "roles")
     Optional<UserAccount> findByIdAndDeletedFalseAndEnabledTrue(UUID id);
 
