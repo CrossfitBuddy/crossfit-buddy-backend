@@ -60,61 +60,48 @@ public class WorkoutCreationMapper {
   private static final Comparator<Integer> BY_POSITION = Comparator
       .nullsLast(Comparator.naturalOrder());
 
-<<<<<<< HEAD
-    public Workout toOwnEntity(UUID owner, OwnWorkoutRequest request, Map<Integer, WorkoutStage> stages,
-        Map<ComplexFormatType, ComplexFormat> formats, Map<UUID, Exercise> exercises) {
-        return toEntity(owner, request, stages, formats, exercises, WorkoutType.OWN, null);
-    }
-
-    public Workout toAssignedEntity(
-        UUID owner,
-        UserAccount trainer,
-        UserAccount athlete,
-        Workout source,
-        OwnWorkoutRequest request,
-        Map<Integer, WorkoutStage> stages,
-        Map<ComplexFormatType, ComplexFormat> formats,
-        Map<UUID, Exercise> exercises
-    ) {
-        var workout = toEntity(
-            owner,
-            request,
-            stages,
-            formats,
-            exercises,
-            WorkoutType.ASSIGNED,
-            source
-        );
-        workout.addParticipant(WorkoutParticipant.builder()
-            .trainer(trainer)
-            .athlete(athlete)
-            .build());
-        return workout;
-    }
-
-    private Workout toEntity(
-        UUID owner,
-        OwnWorkoutRequest request,
-        Map<Integer, WorkoutStage> stages,
-        Map<ComplexFormatType, ComplexFormat> formats,
-        Map<UUID, Exercise> exercises,
-        WorkoutType type,
-        Workout source
-    ) {
-        var workout = Workout.builder()
-            .title(request.name()).description(request.description()).coach(request.coach())
-            .datetime(request.datetime()).durationSeconds(request.durationSeconds())
-            .createdBy(owner).type(type).status(WorkoutStatus.READY).sourceWorkout(source).build();
-        addComplexes(workout, request, stages, formats, exercises);
-        return workout;
-=======
-  public Workout toEntity(UUID owner, OwnWorkoutRequest request, Map<Integer, WorkoutStage> stages,
+  public Workout toOwnEntity(UUID owner, OwnWorkoutRequest request,
+      Map<Integer, WorkoutStage> stages,
       Map<ComplexFormatType, ComplexFormat> formats, Map<UUID, Exercise> exercises) {
+    return toEntity(owner, request, stages, formats, exercises, WorkoutType.OWN, null);
+  }
+
+  public Workout toAssignedEntity(
+      UUID owner,
+      UserAccount trainer,
+      UserAccount athlete,
+      Workout source,
+      OwnWorkoutRequest request,
+      Map<Integer, WorkoutStage> stages,
+      Map<ComplexFormatType, ComplexFormat> formats,
+      Map<UUID, Exercise> exercises) {
+    var workout = toEntity(
+        owner,
+        request,
+        stages,
+        formats,
+        exercises,
+        WorkoutType.ASSIGNED,
+        source);
+    workout.addParticipant(WorkoutParticipant.builder()
+        .trainer(trainer)
+        .athlete(athlete)
+        .build());
+    return workout;
+  }
+
+  private Workout toEntity(
+      UUID owner,
+      OwnWorkoutRequest request,
+      Map<Integer, WorkoutStage> stages,
+      Map<ComplexFormatType, ComplexFormat> formats,
+      Map<UUID, Exercise> exercises,
+      WorkoutType type,
+      Workout source) {
     var workout = Workout.builder()
         .title(request.name()).description(request.description()).coach(request.coach())
         .datetime(request.datetime()).durationSeconds(request.durationSeconds())
-        .createdBy(owner).type(WorkoutType.OWN).status(WorkoutStatus.READY).build();
-
+        .createdBy(owner).type(type).status(WorkoutStatus.READY).sourceWorkout(source).build();
     addComplexes(workout, request, stages, formats, exercises);
     return workout;
   }
@@ -153,7 +140,6 @@ public class WorkoutCreationMapper {
       var complex = toComplex(stage, workout.getComplexes().size() + 1,
           stages.get(stage.workoutStageId()), formats.get(stage.format()), exercises);
       workout.addComplex(complex);
->>>>>>> 7c6a849 (Базовая функциональность + исправление тестов)
     }
   }
 

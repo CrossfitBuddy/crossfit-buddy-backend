@@ -132,7 +132,17 @@ class WorkoutCreationAccessIntegrationTest extends AbstractWorkoutCreationIntegr
     @DisplayName("Тренер создаёт собственную тренировку")
     void allowsTrainerOnlyAccount() throws Exception {
         UUID trainer = account(UserRole.TRAINER);
+        exercise = database.queryForObject(
+            """
+            insert into exercise(name, description, created_by)
+            values ('Trainer squat', '', ?)
+            returning id
+            """,
+            UUID.class,
+            owner
+        );
         database.update("update exercise set is_common = true where id = ?", exercise);
+        fillExerc();
         create(request(ComplexFormatType.AMRAP), token(trainer, UserRole.TRAINER))
             .andExpect(status().isCreated())
             .andExpect(jsonPath("createdBy").value(trainer.toString()))

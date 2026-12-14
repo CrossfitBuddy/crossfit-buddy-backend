@@ -151,6 +151,42 @@ abstract class AbstractWorkoutCreationIntegrationTest extends AbstractIntegratio
     // general_exercise_id uuid not null);
   }
 
+protected void fillExerc() {
+    var e = exercisesRepository.findById(exercise).get();
+    var equipment = getExerciseEquipmentWithOneProperty();
+    equipment.setGeneralExercises(List.of(e));
+    var dbEquipment = equipmentRepository.save(equipment);
+
+    e.setExerciseEquipments(Set.of(dbEquipment));
+
+    this.equipment = dbEquipment.getId();
+    this.propertyId = dbEquipment.getEquipmentProperties().getFirst().getId();
+    database.update(
+        """
+            insert into exercises_equipments
+                (exercise_equipment_id, general_exercise_id)
+            values (?, ?)
+            on conflict do nothing
+            """,
+        this.equipment,
+        exercise);
+    var metric = createMetric();
+    var dbMetric = metricRepository.save(metric);
+    this.metricId = dbMetric.getId();
+
+    database.update(
+        """
+            insert into exercises_metrics
+                (exercise_metric_id, general_exercise_id)
+            values (?, ?)
+            on conflict do nothing
+            """,
+        this.metricId,
+        exercise);
+
+  }
+
+
   public ExerciseEquipment getExerciseEquipmentWithOneProperty() {
     ExerciseEquipment equipment = new ExerciseEquipment();
 

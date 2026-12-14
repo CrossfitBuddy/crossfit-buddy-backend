@@ -17,68 +17,67 @@ import java.util.function.Function;
 @Component
 public class WorkoutCopyMapper {
 
-    public Workout copyForAthlete(Workout source, UUID athleteId, Function<Exercise, Exercise> exerciseResolver) {
-        var copy = Workout.builder()
-                .title(source.getTitle())
-                .description(source.getDescription())
-                .coach(source.getCoach())
-                .datetime(source.getDatetime())
-                .durationSeconds(source.getDurationSeconds())
-                .createdBy(athleteId)
-                .type(WorkoutType.OWN)
-                .status(WorkoutStatus.READY)
-                .build();
+  public Workout copyForAthlete(Workout source, UUID athleteId,
+      Function<Exercise, Exercise> exerciseResolver) {
+    var copy = Workout.builder()
+        .title(source.getTitle())
+        .description(source.getDescription())
+        .coach(source.getCoach())
+        .datetime(source.getDatetime())
+        .durationSeconds(source.getDurationSeconds())
+        .createdBy(athleteId)
+        .type(WorkoutType.OWN)
+        .status(WorkoutStatus.READY)
+        .build();
 
-        source.getComplexes().stream()
-                .sorted(Comparator.comparing(Complex::getPosition))
-                .map(complex -> copyComplex(complex, exerciseResolver)).forEach(copy::addComplex);
+    source.getComplexes().stream()
+        .sorted(Comparator.comparing(Complex::getPosition))
+        .map(complex -> copyComplex(complex, exerciseResolver)).forEach(copy::addComplex);
 
-        source.getMaterials().forEach(material -> copy.getMaterials()
-                .add(WorkoutMaterial.builder().workout(copy)
-                        .workoutMaterialType(material.getWorkoutMaterialType())
-                        .title(material.getTitle()).url(material.getUrl()).build()));
+    source.getMaterials().forEach(material -> copy.getMaterials()
+        .add(WorkoutMaterial.builder().workout(copy)
+            .workoutMaterialType(material.getWorkoutMaterialType())
+            .title(material.getTitle()).url(material.getUrl()).build()));
 
-        return copy;
-    }
+    return copy;
+  }
 
-    private Complex copyComplex(Complex source, Function<Exercise, Exercise> exerciseResolver) {
-        var copy = Complex.builder()
-                .position(source.getPosition())
-                .workoutStage(source.getWorkoutStage())
-                .complexFormat(source.getComplexFormat())
-                .timeLimitSeconds(source.getTimeLimitSeconds())
-                .targetRounds(source.getTargetRounds())
-                .intervalSeconds(source.getIntervalSeconds()).build();
+  private Complex copyComplex(Complex source, Function<Exercise, Exercise> exerciseResolver) {
+    var copy = Complex.builder()
+        .position(source.getPosition())
+        .workoutStage(source.getWorkoutStage())
+        .complexFormat(source.getComplexFormat())
+        .timeLimitSeconds(source.getTimeLimitSeconds())
+        .targetRounds(source.getTargetRounds())
+        .intervalSeconds(source.getIntervalSeconds()).build();
 
-        source.getRounds().stream()
-                .sorted(Comparator.comparing(ComplexRound::getPosition))
-                .map(round -> copyRound(round, exerciseResolver)).forEach(copy::addRound);
+    source.getRounds().stream()
+        .sorted(Comparator.comparing(ComplexRound::getPosition))
+        .map(round -> copyRound(round, exerciseResolver)).forEach(copy::addRound);
 
-        return copy;
-    }
+    return copy;
+  }
 
-    private ComplexRound copyRound(ComplexRound source, Function<Exercise, Exercise> exerciseResolver) {
-        var copy = ComplexRound.builder()
-                .position(source.getPosition())
-                .repeatCount(source.getRepeatCount()).build();
+  private ComplexRound copyRound(ComplexRound source,
+      Function<Exercise, Exercise> exerciseResolver) {
+    var copy = ComplexRound.builder()
+        .position(source.getPosition())
+        .repeatCount(source.getRepeatCount()).build();
 
-        source.getExercises().stream()
-                .sorted(Comparator.comparing(RoundExercise::getPosition))
-                .map(exercise -> copyExercise(exercise, exerciseResolver)).forEach(copy::addExercise);
+    source.getExercises().stream()
+        .sorted(Comparator.comparing(RoundExercise::getPosition))
+        .map(exercise -> copyExercise(exercise, exerciseResolver)).forEach(copy::addExercise);
 
-        return copy;
-    }
+    return copy;
+  }
 
-    private RoundExercise copyExercise(RoundExercise source, Function<Exercise, Exercise> exerciseResolver) {
-        return RoundExercise.builder()
-                .exercise(exerciseResolver.apply(source.getExercise()))
-                .position(source.getPosition())
-                .repetitions(source.getRepetitions())
-                .weightKg(source.getWeightKg())
-                .durationSeconds(source.getDurationSeconds())
-                .distanceMeters(source.getDistanceMeters())
-                .heightCm(source.getHeightCm())
-                .notes(source.getNotes())
-                .build();
-    }
+  private RoundExercise copyExercise(RoundExercise source,
+      Function<Exercise, Exercise> exerciseResolver) {
+    return RoundExercise.builder()
+        .exercise(exerciseResolver.apply(source.getExercise()))
+        .position(source.getPosition())
+        .repetitions(source.getRepetitions())
+        .notes(source.getNotes())
+        .build();
+  }
 }
