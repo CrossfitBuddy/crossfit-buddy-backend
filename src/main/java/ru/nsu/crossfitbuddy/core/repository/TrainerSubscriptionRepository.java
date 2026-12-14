@@ -55,6 +55,22 @@ public interface TrainerSubscriptionRepository extends JpaRepository<TrainerSubs
         Collection<UUID> trainerIds
     );
 
+    @Lock(LockModeType.PESSIMISTIC_READ)
+    @Query("""
+        select subscription
+        from TrainerSubscription subscription
+        where subscription.trainer.id = :trainerId
+          and subscription.athlete.id in :athleteIds
+        order by subscription.athlete.id
+        """)
+    List<TrainerSubscription> findForTrainerAndAthletesForShare(
+        @Param("trainerId")
+        UUID trainerId,
+
+        @Param("athleteIds")
+        Collection<UUID> athleteIds
+    );
+
     Page<TrainerSubscription> findByTrainer_IdAndStatusOrderByUpdatedAtAscIdAsc(
         UUID trainerId,
         SubscriptionStatus status,

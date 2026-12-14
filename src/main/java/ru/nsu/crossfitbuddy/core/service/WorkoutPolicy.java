@@ -22,6 +22,19 @@ public class WorkoutPolicy {
         }
     }
 
+    public void requireWorkoutCreation(CurrentUser user, boolean assignsAthletes) {
+        if (user == null) {
+            throw new AuthenticationCredentialsNotFoundException("Authentication is required.");
+        }
+        var activeRole = UserRole.valueOf(user.activeRole());
+        if (activeRole != UserRole.ATHLETE && activeRole != UserRole.TRAINER) {
+            throw new AccessDeniedException("Creating a workout requires the active ATHLETE or TRAINER role.");
+        }
+        if (assignsAthletes && activeRole != UserRole.TRAINER) {
+            throw new AccessDeniedException("Only a trainer can assign a workout to athletes.");
+        }
+    }
+
     public void requireWorkoutModification(CurrentUser user, Workout workout) {
         if (user == null) {
             throw new AuthenticationCredentialsNotFoundException("Authentication is required.");

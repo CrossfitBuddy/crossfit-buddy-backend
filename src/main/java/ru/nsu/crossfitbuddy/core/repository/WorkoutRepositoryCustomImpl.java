@@ -106,7 +106,14 @@ public class WorkoutRepositoryCustomImpl implements WorkoutRepositoryCustom {
         UserRole role,
         Set<WorkoutType> sources
     ) {
-        Predicate own = cb.equal(root.get("createdBy"), userId);
+        Predicate createdByUser = cb.equal(root.get("createdBy"), userId);
+        Predicate own = cb.and(
+            createdByUser,
+            cb.or(
+                cb.notEqual(root.get("type"), WorkoutType.ASSIGNED),
+                cb.isNull(root.get("sourceWorkout"))
+            )
+        );
 
         List<Predicate> predicates = new ArrayList<>();
 
@@ -122,7 +129,6 @@ public class WorkoutRepositoryCustomImpl implements WorkoutRepositoryCustom {
 
             if (sources.isEmpty() || sources.contains(WorkoutType.ASSIGNED)) {
                 predicates.add(cb.and(
-                    cb.not(own),
                     published,
                     cb.equal(root.get("type"), WorkoutType.ASSIGNED),
                     assignedToUser(cb, query, root, userId)

@@ -96,7 +96,7 @@ class WorkoutCreationAccessIntegrationTest extends AbstractWorkoutCreationIntegr
     }
 
     @ParameterizedTest
-    @EnumSource(value = UserRole.class, names = {"TRAINER", "ADMIN"})
+    @EnumSource(value = UserRole.class, names = "ADMIN")
     @DisplayName("Неверная активная роль")
     void rejectsNonAthleteActiveRoleOnMultiRoleAccount(UserRole role) throws Exception {
         UUID user = account(role, UserRole.ATHLETE);
@@ -106,12 +106,23 @@ class WorkoutCreationAccessIntegrationTest extends AbstractWorkoutCreationIntegr
     }
 
     @Test
-    @DisplayName("Только тренер")
-    void rejectsTrainerOnlyAccount() throws Exception {
+    @DisplayName("Тренер создаёт собственную тренировку")
+    void allowsTrainerOnlyAccount() throws Exception {
         UUID trainer = account(UserRole.TRAINER);
-        var before = counts();
+        database.update("update exercise set is_common = true where id = ?", exercise);
         create(request(ComplexFormatType.AMRAP), token(trainer, UserRole.TRAINER))
-            .andExpect(status().isForbidden());
+            .andExpect(status().isCreated())
+            .andExpect(jsonPath("createdBy").value(trainer.toString()))
+            .andExpect(jsonPath("type").value("OWN"));
+    }
+
+    @Test
+    @DisplayName("Атлет не назначает тренировку")
+    void rejectsAssignmentByAthlete() throws Exception {
+        var request = request(ComplexFormatType.AMRAP);
+        request.putArray("athleteIds").add(account(UserRole.ATHLETE).toString());
+        var before = counts();
+        create(request, token).andExpect(status().isForbidden());
         assertThat(counts()).isEqualTo(before);
     }
 

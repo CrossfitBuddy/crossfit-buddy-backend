@@ -15,10 +15,13 @@ import ru.nsu.crossfitbuddy.core.dto.workout.WorkoutExerciseRequest;
 import ru.nsu.crossfitbuddy.core.dto.workout.WorkoutFieldError;
 import ru.nsu.crossfitbuddy.core.dto.workout.WorkoutResponse;
 import ru.nsu.crossfitbuddy.core.dto.workout.WorkoutStageRequest;
+import ru.nsu.crossfitbuddy.core.entity.AthleteWorkout;
 import ru.nsu.crossfitbuddy.core.entity.ComplexFormat;
 import ru.nsu.crossfitbuddy.core.entity.ComplexFormatType;
 import ru.nsu.crossfitbuddy.core.entity.CurrentUser;
 import ru.nsu.crossfitbuddy.core.entity.Exercise;
+import ru.nsu.crossfitbuddy.core.entity.SubscriptionStatus;
+import ru.nsu.crossfitbuddy.core.entity.TrainerSubscription;
 import ru.nsu.crossfitbuddy.core.entity.UserRole;
 import ru.nsu.crossfitbuddy.core.entity.Workout;
 import ru.nsu.crossfitbuddy.core.entity.WorkoutStage;
@@ -26,12 +29,16 @@ import ru.nsu.crossfitbuddy.core.entity.WorkoutStatus;
 import ru.nsu.crossfitbuddy.core.exception.ApiException;
 import ru.nsu.crossfitbuddy.core.exception.WorkoutValidationException;
 import ru.nsu.crossfitbuddy.core.mapper.WorkoutCreationMapper;
+import ru.nsu.crossfitbuddy.core.repository.AthleteWorkoutRepository;
+import ru.nsu.crossfitbuddy.core.repository.TrainerSubscriptionRepository;
 import ru.nsu.crossfitbuddy.core.repository.WorkoutCreationRepository;
 import ru.nsu.crossfitbuddy.core.repository.WorkoutRepository;
 import ru.nsu.crossfitbuddy.core.validation.WorkoutFormatParametersValidator;
 
 import java.util.ArrayList;
 import java.util.EnumSet;
+import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
@@ -46,14 +53,20 @@ public class WorkoutCreationService {
 
     private final WorkoutRepository workoutRepository;
     private final WorkoutCreationRepository workouts;
+    private final AthleteWorkoutRepository athleteWorkouts;
     private final WorkoutPolicy policy;
     private final WorkoutCreationMapper mapper;
     private final WorkoutFormatParametersValidator parametersValidator;
     private final EntityManager entityManager;
+    private final TrainerSubscriptionRepository subscriptions;
 
     @Transactional
-    public WorkoutResponse createOwn(CurrentUser user, @NotNull @Valid OwnWorkoutRequest request) {
-        policy.requireOwnWorkoutCreation(user);
+    public WorkoutResponse create(CurrentUser user, @NotNull @Valid OwnWorkoutRequest request) {
+        var athleteIds = request.athleteIds() == null
+            ? Set.<UUID>of()
+            : new LinkedHashSet<>(request.athleteIds());
+        policy.requireWorkoutCreation(user, !athleteIds.isEmpty());
+        var assignments = lockActiveAssignments(user.id(), athleteIds);
         var stages = workouts.lockStages(request.stages().stream()
             .map(WorkoutStageRequest::workoutStageId).collect(Collectors.toSet())).stream()
             .collect(Collectors.toMap(WorkoutStage::getId, Function.identity()));
@@ -66,9 +79,52 @@ public class WorkoutCreationService {
         var exercises = workouts.lockAvailableExercises(exerciseIds, user.id()).stream()
             .collect(Collectors.toMap(Exercise::getId, Function.identity()));
         validateReferences(request, stages.keySet(), formats.keySet(), exercises.keySet());
-        var workout = mapper.toEntity(user.id(), request, stages, formats, exercises);
-        workouts.save(workout);
-        return mapper.toResponse(workout);
+        var source = mapper.toOwnEntity(user.id(), request, stages, formats, exercises);
+        var created = new ArrayList<Workout>();
+        var instances = new ArrayList<AthleteWorkout>();
+        created.add(source);
+        for (var subscription : assignments) {
+            var assigned = mapper.toAssignedEntity(
+                user.id(),
+                subscription.getTrainer(),
+                subscription.getAthlete(),
+                source,
+                request,
+                stages,
+                formats,
+                exercises
+            );
+            created.add(assigned);
+            instances.add(AthleteWorkout.newFor(assigned, subscription.getAthlete()));
+        }
+        workouts.saveAll(created);
+        athleteWorkouts.saveAllAndFlush(instances);
+        return mapper.toResponse(source);
+    }
+
+    private List<TrainerSubscription> lockActiveAssignments(
+        UUID trainerId,
+        Set<UUID> athleteIds
+    ) {
+        if (athleteIds.isEmpty()) {
+            return List.of();
+        }
+        var assignments = subscriptions.findForTrainerAndAthletesForShare(
+            trainerId,
+            athleteIds
+        );
+        boolean allActive = assignments.size() == athleteIds.size()
+            && assignments.stream().allMatch(
+                subscription -> subscription.getStatus() == SubscriptionStatus.ACTIVE
+            );
+        if (!allActive) {
+            throw new ApiException(
+                HttpStatus.CONFLICT,
+                "SUBSCRIPTION_NOT_ACTIVE",
+                "Every assigned athlete must have an active subscription to the trainer."
+            );
+        }
+        return assignments;
     }
 
     @Transactional
