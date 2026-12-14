@@ -10,7 +10,6 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
-import jakarta.persistence.ManyToOne;
 import jakarta.persistence.OneToMany;
 import jakarta.persistence.OneToOne;
 import jakarta.persistence.Table;
@@ -46,10 +45,6 @@ public class WorkoutResult {
     )
     private AthleteWorkout athleteWorkout;
 
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "athlete_id", nullable = false)
-    private UserAccount athlete;
-
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 30)
     private WorkoutResultStatus status;
@@ -77,10 +72,9 @@ public class WorkoutResult {
         complexResults.add(result);
     }
 
-    public static WorkoutResult draftFor(AthleteWorkout athleteWorkout, UserAccount athlete) {
+    public static WorkoutResult draftFor(AthleteWorkout athleteWorkout) {
         return WorkoutResult.builder()
                 .athleteWorkout(athleteWorkout)
-                .athlete(athlete)
                 .status(WorkoutResultStatus.DRAFT)
                 .build();
     }

@@ -113,7 +113,7 @@ class WorkoutExecutionAndCopyIntegrationTest extends AbstractIntegrationTest {
         assertThat(executions).extracting(ComplexExecution::getStatus).containsExactly(ComplexExecutionStatus.IN_PROGRESS, ComplexExecutionStatus.PENDING);
         assertThat(executions.get(0).getStartedAt()).isEqualTo(instance.getStartedAt());
         assertThat(draft.getStatus()).isEqualTo(WorkoutResultStatus.DRAFT);
-        assertThat(draft.getAthlete().getId()).isEqualTo(athlete.getId());
+        assertThat(draft.getAthleteWorkout().getAthlete().getId()).isEqualTo(athlete.getId());
         assertThat(draft.getComplexResults()).hasSize(2);
     }
 
@@ -204,7 +204,7 @@ class WorkoutExecutionAndCopyIntegrationTest extends AbstractIntegrationTest {
         sourceInstance.markInProgress(Instant.now());
         sourceInstance.markDone();
         sourceInstance = athleteWorkouts.saveAndFlush(sourceInstance);
-        var sourceResult = WorkoutResult.draftFor(sourceInstance, athlete);
+        var sourceResult = WorkoutResult.draftFor(sourceInstance);
         sourceResult.markCompleted();
         sourceResult = results.saveAndFlush(sourceResult);
 

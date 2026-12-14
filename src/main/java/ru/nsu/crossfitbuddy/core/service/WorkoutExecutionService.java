@@ -88,7 +88,7 @@ public class WorkoutExecutionService {
 
         var savedExecutions = complexExecutions.saveAll(executions);
 
-        var draft = WorkoutResult.draftFor(athleteWorkout, athlete);
+        var draft = WorkoutResult.draftFor(athleteWorkout);
         for (var execution : savedExecutions) {
             var complexResult = WorkoutComplexResult.emptyFor(draft, execution);
             draft.addComplexResult(complexResult);
