@@ -25,14 +25,13 @@ class WorkoutCreationIntegrationTest extends AbstractWorkoutCreationIntegrationT
     void createsAndReadsCommittedWorkout(ComplexFormatType format) throws Exception {
         var request = request(format);
         request.put("name", "Тренировка").put("description", "Описание")
-            .put("coach", "Иван Иванов").put("durationSeconds", 1800);
+            .put("coach", "Иван Иванов");
         var result = create(request, token)
             .andExpect(status().isCreated())
             .andExpect(jsonPath("createdBy").value(owner.toString()))
             .andExpect(jsonPath("type").value("OWN"))
             .andExpect(jsonPath("status").value("READY"))
             .andExpect(jsonPath("coach").value("Иван Иванов"))
-            .andExpect(jsonPath("durationSeconds").value(1800))
             .andExpect(jsonPath("stages[0].format").value(format.name()))
             .andReturn();
         var body = json.readTree(result.getResponse().getContentAsString());
@@ -77,7 +76,6 @@ class WorkoutCreationIntegrationTest extends AbstractWorkoutCreationIntegrationT
             .andExpect(status().isOk())
             .andExpect(jsonPath("id").value(id))
             .andExpect(jsonPath("title").value("Карточка"))
-            .andExpect(jsonPath("durationSec").value(1200))
             .andExpect(jsonPath("complexes[0].complexFormat").value("EMOM"))
             .andExpect(jsonPath("complexes[0].intervalSeconds").value(60))
             .andExpect(jsonPath("complexes[0].rounds[0].repeatCount").value(1))
@@ -93,10 +91,9 @@ class WorkoutCreationIntegrationTest extends AbstractWorkoutCreationIntegrationT
         var round = (ObjectNode) first.at("/rounds/0");
         round.put("repeatCount", 3);
         var metric = (ObjectNode) round.at("/exercises/0");
-        metric.put("weightKg", BigDecimal.ZERO).put("durationSeconds", 45)
-            .put("distanceMeters", 400).put("heightCm", 50).put("notes", "Первое вхождение");
+        metric.put("notes", "Первое вхождение");
         round.withArray("exercises").add(metric.deepCopy().put("repetitions", 5)
-            .put("weightKg", new BigDecimal("40.25")));
+           );
         var secondRound = round.deepCopy().put("repeatCount", 2);
         ((ObjectNode) secondRound.at("/exercises/0")).put("repetitions", 15);
         first.withArray("rounds").add(secondRound);

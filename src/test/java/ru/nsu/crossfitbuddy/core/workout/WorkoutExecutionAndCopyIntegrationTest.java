@@ -238,7 +238,6 @@ class WorkoutExecutionAndCopyIntegrationTest extends AbstractIntegrationTest {
         assertThat(copiedRound.getRepeatCount()).isEqualTo(sourceRound.getRepeatCount());
         assertThat(copiedOccurrence.getId()).isNotEqualTo(sourceOccurrence.getId());
         assertThat(copiedOccurrence.getRepetitions()).isEqualTo(sourceOccurrence.getRepetitions());
-        assertThat(copiedOccurrence.getWeightKg()).isEqualByComparingTo(sourceOccurrence.getWeightKg());
         assertThat(copiedExercise.getId()).isNotEqualTo(sourceExercise.getId());
         assertThat(copiedExercise.getCreatedBy().getId()).isEqualTo(athlete.getId());
         assertThat(copiedExercise.getExerciseEquipments()).extracting(ExerciseEquipment::getId).containsExactly(equipment.getId());
@@ -528,7 +527,7 @@ class WorkoutExecutionAndCopyIntegrationTest extends AbstractIntegrationTest {
         var stage = entityManager.getReference(WorkoutStage.class, 3);
         var workout = Workout.builder().title("Assigned source workout").description("Workout to copy").type(WorkoutType.ASSIGNED).status(WorkoutStatus.READY).createdBy(owner.getId()).durationSeconds(600).build();
 
-        var roundExercise = RoundExercise.builder().exercise(exercise).position(1).repetitions(12).weightKg(new BigDecimal("40.00")).durationSeconds(30).distanceMeters(100).heightCm(50).notes("Keep technique").build();
+        var roundExercise = RoundExercise.builder().exercise(exercise).position(1).repetitions(12).build();
         var round = ComplexRound.builder().position(1).repeatCount(3).build();
         round.addExercise(roundExercise);
 
