@@ -39,11 +39,12 @@ public class WorkoutComplexResult {
             unique = true
     )
     private ComplexExecution complexExecution;
+
+    private Boolean performedAsPrescribed;
+
     private Integer completedRounds;
 
     private Integer additionalReps;
-
-    private Boolean rx;
 
     private Integer completedMinutes;
 

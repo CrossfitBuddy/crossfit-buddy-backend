@@ -56,9 +56,9 @@ public class WorkoutExecutionMapper {
                 execution.getId(),
                 execution.getComplex().getId(),
                 execution.getPosition(),
+                result.getPerformedAsPrescribed(),
                 result.getCompletedRounds(),
                 result.getAdditionalReps(),
-                result.getRx(),
                 execution.getDurationSeconds(),
                 result.getCompletedMinutes(),
                 result.getTotalReps()

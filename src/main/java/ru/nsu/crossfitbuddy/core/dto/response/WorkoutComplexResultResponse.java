@@ -6,11 +6,11 @@ public record WorkoutComplexResultResponse(
         UUID complexExecutionId,
         UUID complexId,
         int position,
+        Boolean performedAsPrescribed,
 
         // AMRAP
         Integer completedRounds,
         Integer additionalReps,
-        Boolean rx,
 
         // For Time
         Integer elapsedSeconds,

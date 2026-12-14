@@ -2,9 +2,9 @@ CREATE TABLE workout_complex_result (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     workout_result_id UUID NOT NULL REFERENCES workout_result(id) ON DELETE CASCADE,
     complex_execution_id UUID NOT NULL UNIQUE REFERENCES athlete_complex_execution(id) ON DELETE CASCADE,
+    performed_as_prescribed BOOLEAN,
     completed_rounds INTEGER,
     additional_reps INTEGER,
-    rx BOOLEAN,
     completed_minutes INTEGER,
     total_reps INTEGER,
 
