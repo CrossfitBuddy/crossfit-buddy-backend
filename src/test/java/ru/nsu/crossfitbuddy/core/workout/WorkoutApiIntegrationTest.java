@@ -14,7 +14,6 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.*;
-import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.util.MultiValueMap;
@@ -23,7 +22,6 @@ import ru.nsu.crossfitbuddy.core.dto.request.WorkoutSortingKey;
 import ru.nsu.crossfitbuddy.core.entity.*;
 import ru.nsu.crossfitbuddy.core.repository.*;
 import ru.nsu.crossfitbuddy.core.service.JwtService;
-import ru.nsu.crossfitbuddy.core.service.WorkoutCopyService;
 import ru.nsu.crossfitbuddy.integration.AbstractIntegrationTest;
 
 import java.time.*;
@@ -32,7 +30,6 @@ import java.util.*;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static ru.nsu.crossfitbuddy.core.entity.UserRole.*;
 import static ru.nsu.crossfitbuddy.core.entity.WorkoutStatus.*;

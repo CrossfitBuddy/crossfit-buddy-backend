@@ -67,13 +67,13 @@ class WorkoutControllerTest {
     JwtService jwtService;
 
     @MockitoBean
+    WorkoutCopyService workoutCopyService;
+
+    @MockitoBean
     UserAccountRepository userAccountRepository;
 
     @MockitoBean
     SecurityErrorHandler securityErrorHandler;
-
-    @MockitoBean
-    WorkoutCopyService workoutCopyService;
 
     private CurrentUser principal;
     private OwnWorkoutRequest ownWorkoutRequest;
