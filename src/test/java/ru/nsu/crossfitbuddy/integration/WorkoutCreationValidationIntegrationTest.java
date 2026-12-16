@@ -73,7 +73,7 @@ class WorkoutCreationValidationIntegrationTest extends AbstractWorkoutCreationIn
         Arguments.of("Формат обязателен", "/stages/0/format",
             "null", "stages[0].format", "VALIDATION_ERROR"),
         Arguments.of("Неизвестный формат", "/stages/0/format",
-            "\"TABATA\"", "stages[0].format", "INVALID_REQUEST"),
+            "\"UNKNOWN_FORMAT\"", "stages[0].format", "INVALID_REQUEST"),
         Arguments.of("Число вместо формата", "/stages/0/format",
             "1", "stages[0].format", "INVALID_REQUEST"),
         Arguments.of("Старый params", "/stages/0/params",

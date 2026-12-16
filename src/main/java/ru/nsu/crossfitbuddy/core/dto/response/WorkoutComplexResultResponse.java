@@ -19,5 +19,6 @@ public record WorkoutComplexResultResponse(
         Integer completedMinutes,
 
         // TABATA
-        Integer totalReps
+        Integer totalReps,
+        java.util.List<ru.nsu.crossfitbuddy.core.entity.WorkoutComplexResult.RoundScore> rounds
 ) {}

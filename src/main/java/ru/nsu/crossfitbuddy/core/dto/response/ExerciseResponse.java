@@ -15,5 +15,6 @@ public record ExerciseResponse(
     Integer repetitions,
     List<EquipmentValueDTO> equipmentValues,
     List<MetricValueDTO> metricValues,
-    String notes) {
+    String notes,
+    UUID roundExerciseId) {
 }

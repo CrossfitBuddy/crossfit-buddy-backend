@@ -27,11 +27,13 @@ public class WorkoutExecutionMapper {
                 .filter(execution -> execution.getStatus() == ComplexExecutionStatus.IN_PROGRESS)
                 .map(execution -> execution.getComplex().getId()).findFirst().orElse(null);
 
+        boolean executionFinished = !sortedExecutions.isEmpty() && sortedExecutions.stream()
+                .allMatch(execution -> execution.getStatus() == ComplexExecutionStatus.COMPLETED);
         var complexResponses = sortedExecutions.stream().map(this::toComplexResponse).toList();
 
         return new WorkoutExecutionResponse(athleteWorkout.getId(),
                 athleteWorkout.getWorkout().getId(), athleteWorkout.getStatus().name(),
-                athleteWorkout.getStartedAt(), athleteWorkout.getCompletedAt(), currentComplexId, complexResponses, toDraftResponse(draft));
+                athleteWorkout.getStartedAt(), athleteWorkout.getCompletedAt(), currentComplexId, executionFinished, complexResponses, toDraftResponse(draft));
     }
 
     private WorkoutResultDraftResponse toDraftResponse(
@@ -59,9 +61,10 @@ public class WorkoutExecutionMapper {
                 result.getPerformedAsPrescribed(),
                 result.getCompletedRounds(),
                 result.getAdditionalReps(),
-                execution.getDurationSeconds(),
+                result.getElapsedSeconds() == null ? execution.getDurationSeconds() : result.getElapsedSeconds(),
                 result.getCompletedMinutes(),
-                result.getTotalReps()
+                result.getTotalReps(),
+                result.getRoundScores()
         );
     }
 
