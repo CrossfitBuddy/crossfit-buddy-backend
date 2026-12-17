@@ -75,4 +75,10 @@ public interface TrainerSubscriptionRepository extends JpaRepository<TrainerSubs
         UUID trainerId,
         SubscriptionStatus status,
         Pageable pageable);
+
+    Optional<TrainerSubscription> findByTrainer_IdAndAthlete_IdAndStatus(
+            UUID trainerId, UUID athleteId, SubscriptionStatus status
+    );
+
+    List<TrainerSubscription> findAllByTrainer_IdAndStatus(UUID trainerId, SubscriptionStatus status);
 }
