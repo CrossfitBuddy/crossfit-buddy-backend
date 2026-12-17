@@ -81,6 +81,8 @@ public class GeneralExercisesService {
 
     createExerciseData(exercises, request, account);
 
+    exercises.setCommon(true);
+
     exercises = generalExercisesRepository.save(exercises);
 
     return exercises;
