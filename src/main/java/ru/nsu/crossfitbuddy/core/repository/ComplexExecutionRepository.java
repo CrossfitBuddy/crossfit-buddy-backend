@@ -14,4 +14,6 @@ public interface ComplexExecutionRepository extends JpaRepository<ComplexExecuti
     List<ComplexExecution> findAllByAthleteWorkout_IdOrderByPositionAsc(
             UUID instanceId
     );
+
+    List<ComplexExecution> findAllByAthleteWorkout_Id(UUID athleteWorkoutId);
 }

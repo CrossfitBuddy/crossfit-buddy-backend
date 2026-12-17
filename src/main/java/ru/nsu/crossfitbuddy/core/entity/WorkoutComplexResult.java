@@ -46,6 +46,8 @@ public class WorkoutComplexResult {
 
     private Integer additionalReps;
 
+    private Integer elapsedSeconds;
+
     private Integer completedMinutes;
 
     private Integer totalReps;
