@@ -39,7 +39,7 @@ public class Exercise {
     private String description;
 
     @Column(nullable = false)
-    private boolean isCommon = true;
+    private boolean isCommon = false;
 
     @Column(nullable = false)
     @CreationTimestamp
