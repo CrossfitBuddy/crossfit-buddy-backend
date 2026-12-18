@@ -4,32 +4,52 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import ru.nsu.crossfitbuddy.core.dto.request.ExerciseResultRequest;
+import ru.nsu.crossfitbuddy.core.dto.request.RoundResultRequest;
+import ru.nsu.crossfitbuddy.core.dto.request.StageResultRequest;
 import ru.nsu.crossfitbuddy.core.dto.request.WorkoutResultRequest;
-import ru.nsu.crossfitbuddy.core.dto.response.WorkoutResultResponse;
 import ru.nsu.crossfitbuddy.core.dto.response.WorkoutExecutionResponse;
+import ru.nsu.crossfitbuddy.core.dto.response.WorkoutResultResponse;
+import ru.nsu.crossfitbuddy.core.dto.workout.WorkoutFieldError;
+import ru.nsu.crossfitbuddy.core.entity.AthleteWorkoutStatus;
+import ru.nsu.crossfitbuddy.core.entity.Complex;
+import ru.nsu.crossfitbuddy.core.entity.ComplexExecutionStatus;
+import ru.nsu.crossfitbuddy.core.entity.ComplexFormatType;
+import ru.nsu.crossfitbuddy.core.entity.Exercise;
+import ru.nsu.crossfitbuddy.core.entity.MetricsValueType;
+import ru.nsu.crossfitbuddy.core.entity.UserRole;
+import ru.nsu.crossfitbuddy.core.entity.WorkoutComplexResult;
+import ru.nsu.crossfitbuddy.core.entity.WorkoutResult;
+import ru.nsu.crossfitbuddy.core.entity.WorkoutResultStatus;
+import ru.nsu.crossfitbuddy.core.exception.ApiException;
+import ru.nsu.crossfitbuddy.core.exception.WorkoutValidationException;
 import ru.nsu.crossfitbuddy.core.mapper.WorkoutExecutionMapper;
+import ru.nsu.crossfitbuddy.core.mapper.WorkoutResultMapper;
+import ru.nsu.crossfitbuddy.core.repository.AthleteWorkoutRepository;
 import ru.nsu.crossfitbuddy.core.repository.ComplexExecutionRepository;
+import ru.nsu.crossfitbuddy.core.repository.UserAccountRepository;
+import ru.nsu.crossfitbuddy.core.repository.WorkoutRepository;
+import ru.nsu.crossfitbuddy.core.repository.WorkoutResultRepository;
 
 import java.time.Duration;
 import java.time.Instant;
-import ru.nsu.crossfitbuddy.core.dto.workout.WorkoutFieldError;
-import ru.nsu.crossfitbuddy.core.entity.*;
-import ru.nsu.crossfitbuddy.core.exception.ApiException;
-import ru.nsu.crossfitbuddy.core.exception.WorkoutValidationException;
-import ru.nsu.crossfitbuddy.core.repository.AthleteWorkoutRepository;
-import ru.nsu.crossfitbuddy.core.repository.WorkoutResultRepository;
-import ru.nsu.crossfitbuddy.core.repository.WorkoutRepository;
-
-import java.util.*;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
 
 @Service
 @RequiredArgsConstructor
 public class WorkoutResultService {
-    private final WorkoutRepository workouts;
-    private final AthleteWorkoutRepository executions;
-    private final WorkoutResultRepository results;
-    private final ComplexExecutionRepository complexExecutions;
+    private final WorkoutRepository workoutRepository;
+    private final AthleteWorkoutRepository athleteWorkoutRepository;
+    private final WorkoutResultRepository workoutResultRepository;
+    private final ComplexExecutionRepository complexExecutionRepository;
     private final WorkoutExecutionMapper executionMapper;
+    private final WorkoutResultMapper workoutResultMapper;
+    private final UserAccountRepository userAccountRepository;
 
     @Transactional
     public WorkoutResultResponse save(UUID workoutId, UUID resultId, UUID athleteId,
@@ -45,15 +65,15 @@ public class WorkoutResultService {
             result.markCompleted();
             result.getAthleteWorkout().markDone();
         }
-        return WorkoutResultResponse.from(result);
+        return workoutResultMapper.toResponse(result);
     }
 
     @Transactional
     public WorkoutExecutionResponse completeStage(UUID workoutId, UUID resultId, UUID athleteId,
-                                                  WorkoutResultRequest.Stage request) {
+                                                  StageResultRequest request) {
         var result = lockDraft(workoutId, resultId, athleteId);
         var execution = result.getAthleteWorkout();
-        var stages = complexExecutions.findAllByAthleteWorkout_IdOrderByPositionAsc(execution.getId());
+        var stages = complexExecutionRepository.findAllByAthleteWorkout_IdOrderByPositionAsc(execution.getId());
         var stored = result.getComplexResults().stream()
             .filter(stage -> stage.getComplexExecution().getComplex().getId().equals(request.complexId()))
             .findFirst().orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND,
@@ -86,11 +106,12 @@ public class WorkoutResultService {
     }
 
     private WorkoutResult lockDraft(UUID workoutId, UUID resultId, UUID athleteId) {
-        var execution = executions.findLockedByWorkout_IdAndAthlete_Id(workoutId, athleteId)
+        userAccountRepository.findByIdForUpdate(athleteId).orElseThrow(WorkoutResultService::resultNotFound);
+        var execution = athleteWorkoutRepository.findByWorkout_IdAndAthlete_Id(workoutId, athleteId)
             .orElseThrow(WorkoutResultService::resultNotFound);
-        workouts.findAccessibleById(workoutId, athleteId, UserRole.ATHLETE)
+        workoutRepository.findAccessibleById(workoutId, athleteId, UserRole.ATHLETE)
             .orElseThrow(WorkoutResultService::workoutNotFound);
-        var result = results.findByAthleteWorkout_Id(execution.getId())
+        var result = workoutResultRepository.findByAthleteWorkout_Id(execution.getId())
             .filter(draft -> resultId.equals(draft.getId()))
             .orElseThrow(WorkoutResultService::resultNotFound);
         if (result.getStatus() != WorkoutResultStatus.DRAFT
@@ -106,15 +127,15 @@ public class WorkoutResultService {
             stages.put(stage.getComplexExecution().getComplex().getId(), stage);
         }
         var errors = new ArrayList<WorkoutFieldError>();
-        var seen = new HashSet<UUID>();
+        var submittedStageIds = new HashSet<UUID>();
         if (complete && request.stages().size() != stages.size()) {
             errors.add(error("stages", "Supply results for all completed stages"));
         }
-        for (int i = 0; i < request.stages().size(); i++) {
-            var stage = request.stages().get(i);
-            String path = "stages[" + i + "]";
+        int stageIndex = 0;
+        for (var stage : request.stages()) {
+            String path = "stages[" + stageIndex++ + "]";
             var stored = stages.get(stage.complexId());
-            if (stored == null || !seen.add(stage.complexId())) {
+            if (stored == null || !submittedStageIds.add(stage.complexId())) {
                 errors.add(error(path + ".complexId", "Stage must belong to this workout and appear once"));
                 continue;
             }
@@ -130,14 +151,16 @@ public class WorkoutResultService {
         if (!errors.isEmpty()) {
             throw new WorkoutValidationException(errors);
         }
-        stages.forEach((id, stage) -> {
-            if (!seen.contains(id) && stage.getComplexExecution().getStatus() != ComplexExecutionStatus.COMPLETED) {
-                stage.clear();
-            }
-        });
+        if (!complete) {
+            stages.entrySet().stream()
+                .filter(entry -> !submittedStageIds.contains(entry.getKey()))
+                .map(Map.Entry::getValue)
+                .filter(stage -> stage.getComplexExecution().getStatus() != ComplexExecutionStatus.COMPLETED)
+                .forEach(WorkoutComplexResult::clear);
+        }
     }
 
-    private void validateRequired(WorkoutResultRequest.Stage stage, ComplexFormatType format,
+    private void validateRequired(StageResultRequest stage, ComplexFormatType format,
                                   String path, List<WorkoutFieldError> errors) {
         switch (format) {
             case AMRAP -> {
@@ -150,44 +173,71 @@ public class WorkoutResultService {
                 require(stage.rx(), path + ".rx", errors);
             }
             case EMOM -> require(stage.completedMinutes(), path + ".completedMinutes", errors);
-            case TABATA -> require(stage.totalRepetitions(), path + ".totalRepetitions", errors);
             case FREE -> {}
         }
     }
 
     private List<WorkoutComplexResult.RoundScore> mapRounds(
-        Complex complex, List<WorkoutResultRequest.Round> rounds, String path, List<WorkoutFieldError> errors
+        Complex complex, List<RoundResultRequest> rounds, String path, List<WorkoutFieldError> errors
     ) {
         if (rounds == null) {
             return List.of();
         }
         var scores = new ArrayList<WorkoutComplexResult.RoundScore>();
-        var seen = new HashSet<RoundOccurrence>();
-        for (int i = 0; i < rounds.size(); i++) {
-            var round = rounds.get(i);
-            String roundPath = path + ".rounds[" + i + "]";
+        var submittedRounds = new HashSet<RoundOccurrence>();
+        int roundIndex = 0;
+        for (var round : rounds) {
+            String roundPath = path + ".rounds[" + roundIndex++ + "]";
             var template = complex.getRounds().stream().filter(r -> r.getId().equals(round.roundId()))
                 .findFirst().orElse(null);
-            if (template == null || !seen.add(new RoundOccurrence(round.roundId(), round.iteration()))) {
+            if (template == null || !submittedRounds.add(new RoundOccurrence(round.roundId(), round.iteration()))) {
                 errors.add(error(roundPath + ".roundId", "Round must belong to the stage and each iteration must appear once"));
                 continue;
             }
             var exercises = new ArrayList<WorkoutComplexResult.ExerciseScore>();
             var exerciseIds = new HashSet<UUID>();
-            for (int j = 0; j < round.exercises().size(); j++) {
-                var exercise = round.exercises().get(j);
-                if (template.getExercises().stream().noneMatch(e -> e.getId().equals(exercise.roundExerciseId()))
-                    || !exerciseIds.add(exercise.roundExerciseId())) {
-                    errors.add(error(roundPath + ".exercises[" + j + "].roundExerciseId",
+            int exerciseIndex = 0;
+            for (var exercise : round.exercises()) {
+                String exercisePath = roundPath + ".exercises[" + exerciseIndex++ + "]";
+                var occurrence = template.getExercises().stream()
+                    .filter(item -> item.getId().equals(exercise.roundExerciseId()))
+                    .findFirst().orElse(null);
+                if (occurrence == null || !exerciseIds.add(exercise.roundExerciseId())) {
+                    errors.add(error(exercisePath + ".roundExerciseId",
                         "Exercise must belong to the round and appear once"));
                     continue;
                 }
                 exercises.add(new WorkoutComplexResult.ExerciseScore(exercise.roundExerciseId(),
-                    exercise.repetitions(), exercise.weightKg()));
+                    mapMetrics(occurrence.getExercise(), exercise, exercisePath, errors)));
             }
             scores.add(new WorkoutComplexResult.RoundScore(round.roundId(), round.iteration(), exercises));
         }
         return scores;
+    }
+
+    private List<WorkoutComplexResult.MetricScore> mapMetrics(
+        Exercise exercise, ExerciseResultRequest request, String path, List<WorkoutFieldError> errors
+    ) {
+        var metrics = new ArrayList<WorkoutComplexResult.MetricScore>();
+        var submittedMetricIds = new HashSet<UUID>();
+        int metricIndex = 0;
+        for (var submitted : request.metricValues()) {
+            String metricPath = path + ".metricValues[" + metricIndex++ + "]";
+            var definition = exercise.getExercisesMetrics().stream()
+                .filter(metric -> metric.getId().equals(submitted.metricId()))
+                .findFirst().orElse(null);
+            if (definition == null || !submittedMetricIds.add(submitted.metricId())) {
+                errors.add(error(metricPath + ".metricId", "Metric must belong to the exercise and appear once"));
+                continue;
+            }
+            if (definition.getMetricsValueType() == MetricsValueType.INTEGER
+                && submitted.value().stripTrailingZeros().scale() > 0) {
+                errors.add(error(metricPath + ".value", "Metric requires a whole number"));
+                continue;
+            }
+            metrics.add(new WorkoutComplexResult.MetricScore(submitted.metricId(), submitted.value()));
+        }
+        return metrics;
     }
 
     private static void require(Object value, String path, List<WorkoutFieldError> errors) {

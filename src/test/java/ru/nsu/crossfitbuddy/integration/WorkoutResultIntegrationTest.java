@@ -1,6 +1,7 @@
 package ru.nsu.crossfitbuddy.integration;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -10,7 +11,21 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
-import ru.nsu.crossfitbuddy.core.entity.*;
+import ru.nsu.crossfitbuddy.core.entity.Complex;
+import ru.nsu.crossfitbuddy.core.entity.ComplexFormat;
+import ru.nsu.crossfitbuddy.core.entity.ComplexFormatType;
+import ru.nsu.crossfitbuddy.core.entity.ComplexRound;
+import ru.nsu.crossfitbuddy.core.entity.Exercise;
+import ru.nsu.crossfitbuddy.core.entity.ExerciseCategory;
+import ru.nsu.crossfitbuddy.core.entity.ExercisesMetrics;
+import ru.nsu.crossfitbuddy.core.entity.MetricsValueType;
+import ru.nsu.crossfitbuddy.core.entity.RoundExercise;
+import ru.nsu.crossfitbuddy.core.entity.UserAccount;
+import ru.nsu.crossfitbuddy.core.entity.UserRole;
+import ru.nsu.crossfitbuddy.core.entity.Workout;
+import ru.nsu.crossfitbuddy.core.entity.WorkoutStage;
+import ru.nsu.crossfitbuddy.core.entity.WorkoutStatus;
+import ru.nsu.crossfitbuddy.core.entity.WorkoutType;
 import ru.nsu.crossfitbuddy.core.repository.UserAccountRepository;
 import ru.nsu.crossfitbuddy.core.repository.WorkoutRepository;
 import ru.nsu.crossfitbuddy.core.service.JwtService;
@@ -19,8 +34,12 @@ import java.util.Set;
 import java.util.UUID;
 
 import static org.hamcrest.Matchers.hasItem;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 class WorkoutResultIntegrationTest extends AbstractIntegrationTest {
     @Autowired EntityManager entityManager;
@@ -38,6 +57,7 @@ class WorkoutResultIntegrationTest extends AbstractIntegrationTest {
     private UUID nextStageId;
     private UUID roundId;
     private UUID roundExerciseId;
+    private UUID metricId;
 
     @BeforeEach
     void createAthlete() {
@@ -68,8 +88,13 @@ class WorkoutResultIntegrationTest extends AbstractIntegrationTest {
         String completed = """
             {"completedRounds":3,"additionalRepetitions":0,"rx":false,
              "rounds":[{"roundId":"%s","iteration":1,
-                        "exercises":[{"roundExerciseId":"%s","repetitions":8,"weightKg":12.5}]}]}
-            """.formatted(roundId, roundExerciseId);
+                        "exercises":[{"roundExerciseId":"%s","metricValues":[{"metricId":"%s","value":12.5}]}]}]}
+            """.formatted(roundId, roundExerciseId, metricId);
+        mvc.perform(stageCompletion(stageId, completed.replace(metricId.toString(), UUID.randomUUID().toString())))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.fieldErrors[*].field",
+                hasItem("stage.rounds[0].exercises[0].metricValues[0].metricId")));
+
         mvc.perform(stageCompletion(stageId, completed))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.status").value("IN_PROGRESS"))
@@ -86,7 +111,7 @@ class WorkoutResultIntegrationTest extends AbstractIntegrationTest {
             .andExpect(jsonPath("$.result.status").value("COMPLETED"))
             .andExpect(jsonPath("$.result.executionStatus").value("DONE"))
             .andExpect(jsonPath("$.result.stages[0].rx").value(false))
-            .andExpect(jsonPath("$.result.stages[0].rounds[0].exercises[0].weightKg").value(12.5))
+            .andExpect(jsonPath("$.result.stages[0].rounds[0].exercises[0].metricValues[0].value").value(12.5))
             .andExpect(jsonPath("$.complexes[0].rounds[0].exercises[0].roundExerciseId")
                 .value(roundExerciseId.toString()))
             .andExpect(jsonPath("$.result.comment").value("Отлично"));
@@ -94,7 +119,7 @@ class WorkoutResultIntegrationTest extends AbstractIntegrationTest {
     }
 
     @ParameterizedTest
-    @CsvSource({"FOR_TIME,rx", "EMOM,completedMinutes", "TABATA,totalRepetitions"})
+    @CsvSource({"FOR_TIME,rx", "EMOM,completedMinutes"})
     void requiresFormatSpecificFields(ComplexFormatType format, String field) throws Exception {
         createWorkout(format);
         startExecution();
@@ -174,6 +199,11 @@ class WorkoutResultIntegrationTest extends AbstractIntegrationTest {
         exercise.setDescription("");
         exercise.setCategory(ExerciseCategory.values()[0]);
         exercise.setCreatedBy(athlete);
+        var metric = ExercisesMetrics.builder().name("Weight")
+            .metricsValueType(MetricsValueType.FLOAT).unit("kg").build();
+        entityManager.persist(metric);
+        metricId = metric.getId();
+        exercise.setExercisesMetrics(Set.of(metric));
         entityManager.persist(exercise);
         var round = ComplexRound.builder().position(1).repeatCount(1).build();
         var occurrence = RoundExercise.builder().position(1).exercise(exercise).build();
@@ -219,14 +249,14 @@ class WorkoutResultIntegrationTest extends AbstractIntegrationTest {
     }
 
     private MockHttpServletRequestBuilder stageCompletion(UUID complexId, String fields) throws Exception {
-        var stage = (com.fasterxml.jackson.databind.node.ObjectNode) json.readTree(fields);
+        var stage = (ObjectNode) json.readTree(fields);
         stage.put("complexId", complexId.toString());
         return auth(post(result + "/stages/complete"))
             .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsBytes(stage));
     }
 
     private MockHttpServletRequestBuilder body(MockHttpServletRequestBuilder request, String fields) throws Exception {
-        var stage = (com.fasterxml.jackson.databind.node.ObjectNode) json.readTree(fields);
+        var stage = (ObjectNode) json.readTree(fields);
         stage.put("complexId", stageId.toString());
         var payload = json.createObjectNode().put("comment", "Отлично");
         payload.putArray("stages").add(stage);

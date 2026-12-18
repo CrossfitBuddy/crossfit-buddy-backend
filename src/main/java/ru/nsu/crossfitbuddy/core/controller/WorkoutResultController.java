@@ -4,8 +4,14 @@ import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
-import org.springframework.web.bind.annotation.*;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
 import ru.nsu.crossfitbuddy.auth.security.annotation.ActiveRoleIn;
+import ru.nsu.crossfitbuddy.core.dto.request.StageResultRequest;
 import ru.nsu.crossfitbuddy.core.dto.request.WorkoutResultRequest;
 import ru.nsu.crossfitbuddy.core.dto.response.WorkoutResultResponse;
 import ru.nsu.crossfitbuddy.core.dto.response.WorkoutExecutionResponse;
@@ -34,7 +40,7 @@ public class WorkoutResultController {
     @ActiveRoleIn(UserRole.ATHLETE)
     public WorkoutExecutionResponse completeStage(
         @PathVariable UUID id, @PathVariable UUID resultId,
-        @AuthenticationPrincipal CurrentUser user, @Valid @RequestBody WorkoutResultRequest.Stage request
+        @AuthenticationPrincipal CurrentUser user, @Valid @RequestBody StageResultRequest request
     ) {
         return results.completeStage(id, resultId, user.id(), request);
     }

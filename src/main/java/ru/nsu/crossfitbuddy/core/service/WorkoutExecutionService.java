@@ -125,7 +125,7 @@ public class WorkoutExecutionService {
         users.findByIdForUpdate(userId).orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND,
                 "USER_NOT_FOUND", "User not found"));
 
-        var athleteWorkout = athleteWorkouts.findLockedByWorkout_IdAndAthlete_Id(workoutId, userId)
+        var athleteWorkout = athleteWorkouts.findByWorkout_IdAndAthlete_Id(workoutId, userId)
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "WORKOUT_INSTANCE_NOT_FOUND",
                         "Workout instance not found"));
 

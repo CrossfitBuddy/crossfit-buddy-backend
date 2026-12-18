@@ -71,7 +71,7 @@ class OwnWorkoutMigrationIntegrationTest extends AbstractIntegrationTest {
                 while (formats.next()) {
                     types.add(formats.getString("type"));
                 }
-                assertThat(types).containsExactly("AMRAP", "EMOM", "FOR_TIME", "FREE", "TABATA");
+                assertThat(types).containsExactly("AMRAP", "EMOM", "FOR_TIME", "FREE");
             }
 
             try (var obsoleteColumns = statement.executeQuery("""

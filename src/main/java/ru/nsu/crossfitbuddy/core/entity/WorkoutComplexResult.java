@@ -62,7 +62,9 @@ public class WorkoutComplexResult {
     @JdbcTypeCode(SqlTypes.JSON)
     private List<RoundScore> roundScores = List.of();
 
-    public record ExerciseScore(UUID roundExerciseId, Integer repetitions, BigDecimal weightKg) {}
+    public record MetricScore(UUID metricId, BigDecimal value) {}
+
+    public record ExerciseScore(UUID roundExerciseId, List<MetricScore> metricValues) {}
 
     public record RoundScore(UUID roundId, int iteration, List<ExerciseScore> exercises) {}
 

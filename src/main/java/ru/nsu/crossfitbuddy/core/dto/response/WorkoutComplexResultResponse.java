@@ -1,5 +1,8 @@
 package ru.nsu.crossfitbuddy.core.dto.response;
 
+import ru.nsu.crossfitbuddy.core.entity.WorkoutComplexResult.RoundScore;
+
+import java.util.List;
 import java.util.UUID;
 
 public record WorkoutComplexResultResponse(
@@ -20,5 +23,5 @@ public record WorkoutComplexResultResponse(
 
         // TABATA
         Integer totalReps,
-        java.util.List<ru.nsu.crossfitbuddy.core.entity.WorkoutComplexResult.RoundScore> rounds
+        List<RoundScore> rounds
 ) {}

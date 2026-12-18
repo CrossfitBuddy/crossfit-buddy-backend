@@ -12,7 +12,7 @@ public class WorkoutFormatParametersValidator {
     public void validate(WorkoutStageRequest stage, String path, List<WorkoutFieldError> errors) {
         boolean time = switch (stage.format()) {
             case AMRAP, EMOM -> true;
-            case FOR_TIME, FREE, TABATA -> false;
+            case FOR_TIME, FREE -> false;
         };
         check(stage.timeLimitSeconds(), time, path + ".timeLimitSeconds", errors);
         check(stage.intervalSeconds(), stage.format() == ComplexFormatType.EMOM,

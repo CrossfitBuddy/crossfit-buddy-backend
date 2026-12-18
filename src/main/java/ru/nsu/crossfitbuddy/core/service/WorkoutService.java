@@ -9,7 +9,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 import ru.nsu.crossfitbuddy.core.dto.response.WorkoutDetailsResponse;
-import ru.nsu.crossfitbuddy.core.dto.response.WorkoutResultResponse;
+import ru.nsu.crossfitbuddy.core.mapper.WorkoutResultMapper;
 import ru.nsu.crossfitbuddy.core.repository.WorkoutResultRepository;
 import ru.nsu.crossfitbuddy.core.dto.response.WorkoutEditResponse;
 import ru.nsu.crossfitbuddy.core.entity.AthleteWorkout;
@@ -43,6 +43,7 @@ public class WorkoutService {
     private final WorkoutRepository workoutRepository;
     private final AthleteWorkoutRepository athleteWorkoutRepository;
     private final WorkoutResultRepository results;
+    private final WorkoutResultMapper workoutResultMapper;
     private final WorkoutFilterMapper filterMapper;
     private final WorkoutResponseMapper responseMapper;
     private final WorkoutPolicy workoutPolicy;
@@ -80,7 +81,7 @@ public class WorkoutService {
         var instance = athleteWorkoutRepository.findByWorkout_IdAndAthlete_Id(id, userId);
         var status = instance.map(AthleteWorkout::getStatus).orElse(AthleteWorkoutStatus.NEW);
         var result = instance.flatMap(value -> results.findByAthleteWorkout_Id(value.getId()))
-                .map(WorkoutResultResponse::from).orElse(null);
+                .map(workoutResultMapper::toResponse).orElse(null);
         return responseMapper.toDetails(workout, status, result);
     }
 

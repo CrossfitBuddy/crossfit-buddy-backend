@@ -6,8 +6,7 @@ public enum ComplexFormatType {
     EMOM,
     FOR_TIME,
     AMRAP,
-    FREE,
-    TABATA;
+    FREE;
 
     @JsonCreator
     public static ComplexFormatType fromValue(String value) {
