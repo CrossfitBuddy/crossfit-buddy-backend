@@ -15,6 +15,11 @@ import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
+
+import java.math.BigDecimal;
+import java.util.List;
 import java.util.UUID;
 
 @Entity
@@ -39,16 +44,46 @@ public class WorkoutComplexResult {
             unique = true
     )
     private ComplexExecution complexExecution;
-
-    private Boolean performedAsPrescribed;
-
     private Integer completedRounds;
 
     private Integer additionalReps;
 
+    private Boolean performedAsPrescribed;
+
     private Integer completedMinutes;
 
     private Integer totalReps;
+
+    private Integer elapsedSeconds;
+
+    private boolean performed;
+
+    @Builder.Default
+    @JdbcTypeCode(SqlTypes.JSON)
+    private List<RoundScore> roundScores = List.of();
+
+    public record MetricScore(UUID metricId, BigDecimal value) {}
+
+    public record ExerciseScore(UUID roundExerciseId, List<MetricScore> metricValues) {}
+
+    public record RoundScore(UUID roundId, int iteration, List<ExerciseScore> exercises) {}
+
+    public void update(Integer elapsedSeconds, Integer completedRounds, Integer additionalReps,
+                       Boolean rx, Integer completedMinutes, Integer totalReps, List<RoundScore> rounds) {
+        this.elapsedSeconds = elapsedSeconds;
+        this.completedRounds = completedRounds;
+        this.additionalReps = additionalReps;
+        this.performedAsPrescribed = rx;
+        this.completedMinutes = completedMinutes;
+        this.totalReps = totalReps;
+        this.roundScores = List.copyOf(rounds);
+        this.performed = true;
+    }
+
+    public void clear() {
+        update(null, null, null, null, null, null, List.of());
+        performed = false;
+    }
 
     public static WorkoutComplexResult emptyFor(WorkoutResult result, ComplexExecution execution) {
         return WorkoutComplexResult.builder()

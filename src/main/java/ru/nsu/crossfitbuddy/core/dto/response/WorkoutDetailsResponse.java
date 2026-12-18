@@ -18,5 +18,6 @@ public record WorkoutDetailsResponse(
     List<ComplexResponse> complexes,
     List<WorkoutMaterialResponse> materials,
     @JsonInclude(JsonInclude.Include.NON_NULL)
-    AthleteWorkoutStatus instanceStatus
+    AthleteWorkoutStatus instanceStatus,
+    @JsonInclude(JsonInclude.Include.NON_NULL) WorkoutResultResponse result
 ){}

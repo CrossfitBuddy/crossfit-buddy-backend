@@ -51,6 +51,7 @@ public class ComplexResponseMapper {
         e.getRepetitions(),
         equipmentValueMapper.toResponseList(e.getEquipmentValues()),
         metricValueMapper.toResponseList(e.getMetricValues()),
-        e.getNotes());
+        e.getNotes(),
+        e.getId());
   }
 }

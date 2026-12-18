@@ -24,6 +24,10 @@ public final class Paths {
     public static final String TRAINER_SUBSCRIPTIONS_REJECT =
         TRAINER_SUBSCRIPTIONS_BY_ID + "/reject";
 
+    public static final String WORKOUT_RESULT = "/result/{resultId}";
+    public static final String WORKOUT_RESULT_STAGE_COMPLETE = WORKOUT_RESULT + "/stages/complete";
+    public static final String WORKOUT_RESULT_COMPLETE = WORKOUT_RESULT + "/complete";
+
     // complex
     public static final String COMPLEX = "/v1/complex";
     public static final String COMPLEX_FORMATS = "/formats";

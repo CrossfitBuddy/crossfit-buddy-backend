@@ -11,6 +11,7 @@ public record WorkoutExecutionResponse(
         Instant startedAt,
         Instant completedAt,
         UUID currentComplexId,
+        boolean executionFinished,
         List<ComplexExecutionResponse> complexes,
         WorkoutResultDraftResponse draft
 ) {}

@@ -9,6 +9,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 import ru.nsu.crossfitbuddy.core.dto.response.WorkoutDetailsResponse;
+import ru.nsu.crossfitbuddy.core.mapper.WorkoutResultMapper;
+import ru.nsu.crossfitbuddy.core.repository.WorkoutResultRepository;
 import ru.nsu.crossfitbuddy.core.dto.response.WorkoutEditResponse;
 import ru.nsu.crossfitbuddy.core.entity.AthleteWorkout;
 import ru.nsu.crossfitbuddy.core.entity.AthleteWorkoutStatus;
@@ -40,6 +42,8 @@ public class WorkoutService {
     private final WorkoutCreationMapper workoutCreationMapper;
     private final WorkoutRepository workoutRepository;
     private final AthleteWorkoutRepository athleteWorkoutRepository;
+    private final WorkoutResultRepository results;
+    private final WorkoutResultMapper workoutResultMapper;
     private final WorkoutFilterMapper filterMapper;
     private final WorkoutResponseMapper responseMapper;
     private final WorkoutPolicy workoutPolicy;
@@ -49,32 +53,19 @@ public class WorkoutService {
     public WorkoutListResponse list(CurrentUser user, WorkoutListRequest request) {
         var filter = filterMapper.toFilter(request);
         var role = UserRole.valueOf(user.activeRole());
-        var page = workoutRepository.findAccessible(
-                user.id(),
-                role,
-                filter
-        );
+        var page = workoutRepository.findAccessible(user.id(), role, filter);
 
         var statuses = new HashMap<UUID, AthleteWorkoutStatus>();
         if (role == UserRole.ATHLETE) {
-            page.getContent().forEach(workout ->
-                    statuses.put(workout.getId(), AthleteWorkoutStatus.NEW)
-            );
+            page.getContent().forEach(workout -> statuses.put(workout.getId(), AthleteWorkoutStatus.NEW));
 
             var workoutIds = page.getContent().stream()
                     .map(Workout::getId)
                     .toList();
 
             if (!workoutIds.isEmpty()) {
-                athleteWorkoutRepository.findAllByAthlete_IdAndWorkout_IdIn(
-                        user.id(),
-                        workoutIds
-                ).forEach(instance ->
-                        statuses.put(
-                                instance.getWorkout().getId(),
-                                instance.getStatus()
-                        )
-                );
+                athleteWorkoutRepository.findAllByAthlete_IdAndWorkout_IdIn(user.id(), workoutIds).forEach(instance ->
+                        statuses.put(instance.getWorkout().getId(), instance.getStatus()));
             }
         }
         return responseMapper.toResponse(page, user.id(), statuses);
@@ -84,12 +75,14 @@ public class WorkoutService {
     public WorkoutDetailsResponse findDetails(UUID id, UUID userId, UserRole activeRole) {
         var workout = workoutRepository.findAccessibleById(id, userId, activeRole)
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "WORKOUT_NOT_FOUND", "Workout not found"));
-        var instanceStatus = activeRole == UserRole.ATHLETE
-                ? athleteWorkoutRepository.findByWorkout_IdAndAthlete_Id(id, userId)
-                .map(AthleteWorkout::getStatus)
-                .orElse(AthleteWorkoutStatus.NEW)
-                : null;
-        return responseMapper.toDetails(workout, instanceStatus);
+        if (activeRole != UserRole.ATHLETE) {
+            return responseMapper.toDetails(workout, null);
+        }
+        var instance = athleteWorkoutRepository.findByWorkout_IdAndAthlete_Id(id, userId);
+        var status = instance.map(AthleteWorkout::getStatus).orElse(AthleteWorkoutStatus.NEW);
+        var result = instance.flatMap(value -> results.findByAthleteWorkout_Id(value.getId()))
+                .map(workoutResultMapper::toResponse).orElse(null);
+        return responseMapper.toDetails(workout, status, result);
     }
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
