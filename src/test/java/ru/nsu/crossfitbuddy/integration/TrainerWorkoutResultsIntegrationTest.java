@@ -38,8 +38,10 @@ class TrainerWorkoutResultsIntegrationTest extends AbstractIntegrationTest {
 
     private UUID trainerId;
     private UUID athleteId;
-    private UUID workoutId;
-    private UUID complexId;
+    private UUID originalWorkoutId;
+    private UUID copyWorkoutId;
+    private UUID originalComplexId;
+    private UUID copyComplexId;
     private String trainerToken;
     private String athleteToken;
 
@@ -60,23 +62,35 @@ class TrainerWorkoutResultsIntegrationTest extends AbstractIntegrationTest {
                         "VALUES (?, ?, ?, 'ACTIVE', NOW(), NOW())",
                 UUID.randomUUID(), athleteId, trainerId);
 
-        workoutId = UUID.randomUUID();
+        originalWorkoutId = UUID.randomUUID();
         database.update(
                 "INSERT INTO workout (id, title, description, type, status, created_by, created_at, updated_at) " +
-                        "VALUES (?, 'Test workout', '', 'OWN', 'READY', ?, NOW(), NOW())",
-                workoutId, trainerId);
+                        "VALUES (?, 'Original workout', '', 'OWN', 'READY', ?, NOW(), NOW())",
+                originalWorkoutId, trainerId);
 
-        complexId = UUID.randomUUID();
+        originalComplexId = UUID.randomUUID();
         database.update(
                 "INSERT INTO complex (id, workout_id, position, workout_stage_id, complex_format_type, created_at, updated_at) " +
                         "VALUES (?, ?, 1, 1, 'AMRAP', NOW(), NOW())",
-                complexId, workoutId);
+                originalComplexId, originalWorkoutId);
+
+        copyWorkoutId = UUID.randomUUID();
+        database.update(
+                "INSERT INTO workout (id, title, description, type, status, created_by, source_workout_id, created_at, updated_at) " +
+                        "VALUES (?, 'Assigned workout', '', 'ASSIGNED', 'READY', ?, ?, NOW(), NOW())",
+                copyWorkoutId, trainerId, originalWorkoutId);
+
+        copyComplexId = UUID.randomUUID();
+        database.update(
+                "INSERT INTO complex (id, workout_id, position, workout_stage_id, complex_format_type, created_at, updated_at) " +
+                        "VALUES (?, ?, 1, 1, 'AMRAP', NOW(), NOW())",
+                copyComplexId, copyWorkoutId);
 
         UUID athleteWorkoutId = UUID.randomUUID();
         database.update(
                 "INSERT INTO athlete_workout (id, workout_id, athlete_id, status, started_at, completed_at, created_at, updated_at) " +
                         "VALUES (?, ?, ?, 'DONE', NOW(), NOW(), NOW(), NOW())",
-                athleteWorkoutId, workoutId, athleteId);
+                athleteWorkoutId, copyWorkoutId, athleteId);
 
         UUID resultId = UUID.randomUUID();
         database.update(
@@ -88,23 +102,23 @@ class TrainerWorkoutResultsIntegrationTest extends AbstractIntegrationTest {
         database.update(
                 "INSERT INTO athlete_complex_execution (id, athlete_workout_id, complex_id, position, status, started_at, stopped_at, duration_seconds) " +
                         "VALUES (?, ?, ?, 1, 'COMPLETED', NOW(), NOW(), 300)",
-                executionId, athleteWorkoutId, complexId);
+                executionId, athleteWorkoutId, copyComplexId);
 
         database.update(
-                "INSERT INTO workout_complex_result (id, workout_result_id, complex_execution_id, performed_as_prescribed, completed_rounds, additional_reps, elapsed_seconds, completed_minutes, total_reps) " +
-                        "VALUES (?, ?, ?, true, 5, 2, NULL, NULL, NULL)",
+                "INSERT INTO workout_complex_result (id, workout_result_id, complex_execution_id, performed_as_prescribed, completed_rounds, additional_reps, completed_minutes, total_reps) " +
+                        "VALUES (?, ?, ?, true, 5, 2, NULL, NULL)",
                 UUID.randomUUID(), resultId, executionId);
     }
 
     @Test
     void getAthleteResults_shouldReturnCompletedStages() throws Exception {
-        mvc.perform(get(ENDPOINT + "/" + workoutId + "/athletes/" + athleteId + "/results")
+        mvc.perform(get(ENDPOINT + "/" + originalWorkoutId + "/athletes/" + athleteId + "/results")
                         .contextPath("/api")
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + trainerToken))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.workoutId").value(workoutId.toString()))
+                .andExpect(jsonPath("$.workoutId").value(originalWorkoutId.toString()))
                 .andExpect(jsonPath("$.athleteId").value(athleteId.toString()))
-                .andExpect(jsonPath("$.stages[0].complexId").value(complexId.toString()))
+                .andExpect(jsonPath("$.stages[0].complexId").value(copyComplexId.toString()))
                 .andExpect(jsonPath("$.stages[0].status").value("COMPLETED"))
                 .andExpect(jsonPath("$.stages[0].format").value("AMRAP"))
                 .andExpect(jsonPath("$.stages[0].result.completedRounds").value(5))
@@ -114,12 +128,12 @@ class TrainerWorkoutResultsIntegrationTest extends AbstractIntegrationTest {
 
     @Test
     void getComplexResults_shouldReturnAthletesWithResults() throws Exception {
-        mvc.perform(get(ENDPOINT + "/" + workoutId + "/complexes/" + complexId + "/results")
+        mvc.perform(get(ENDPOINT + "/" + originalWorkoutId + "/complexes/" + originalComplexId + "/results")
                         .contextPath("/api")
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + trainerToken))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.workoutId").value(workoutId.toString()))
-                .andExpect(jsonPath("$.complexId").value(complexId.toString()))
+                .andExpect(jsonPath("$.workoutId").value(originalWorkoutId.toString()))
+                .andExpect(jsonPath("$.complexId").value(originalComplexId.toString()))
                 .andExpect(jsonPath("$.athletes[0].athleteId").value(athleteId.toString()))
                 .andExpect(jsonPath("$.athletes[0].status").value("COMPLETED"))
                 .andExpect(jsonPath("$.athletes[0].result.completedRounds").value(5))
@@ -131,7 +145,7 @@ class TrainerWorkoutResultsIntegrationTest extends AbstractIntegrationTest {
         database.update("DELETE FROM trainer_subscription WHERE athlete_id = ? AND trainer_id = ?",
                 athleteId, trainerId);
 
-        mvc.perform(get(ENDPOINT + "/" + workoutId + "/athletes/" + athleteId + "/results")
+        mvc.perform(get(ENDPOINT + "/" + originalWorkoutId + "/athletes/" + athleteId + "/results")
                         .contextPath("/api")
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + trainerToken))
                 .andExpect(status().isForbidden());
@@ -141,13 +155,14 @@ class TrainerWorkoutResultsIntegrationTest extends AbstractIntegrationTest {
     void getComplexResults_shouldReturn403_whenTrainerIsNotCreator() throws Exception {
         UUID otherTrainerId = createAccount(UserRole.TRAINER);
         String otherTrainerToken = createToken(otherTrainerId, UserRole.TRAINER);
+
         UUID otherWorkoutId = UUID.randomUUID();
         database.update(
                 "INSERT INTO workout (id, title, description, type, status, created_by, created_at, updated_at) " +
                         "VALUES (?, 'Other workout', '', 'OWN', 'READY', ?, NOW(), NOW())",
                 otherWorkoutId, otherTrainerId);
 
-        mvc.perform(get(ENDPOINT + "/" + otherWorkoutId + "/complexes/" + complexId + "/results")
+        mvc.perform(get(ENDPOINT + "/" + otherWorkoutId + "/complexes/" + originalComplexId + "/results")
                         .contextPath("/api")
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + trainerToken))
                 .andExpect(status().isForbidden());
@@ -155,7 +170,7 @@ class TrainerWorkoutResultsIntegrationTest extends AbstractIntegrationTest {
 
     @Test
     void getAthleteResults_shouldReturn403_whenUsingAthleteToken() throws Exception {
-        mvc.perform(get(ENDPOINT + "/" + workoutId + "/athletes/" + athleteId + "/results")
+        mvc.perform(get(ENDPOINT + "/" + originalWorkoutId + "/athletes/" + athleteId + "/results")
                         .contextPath("/api")
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + athleteToken))
                 .andExpect(status().isForbidden());
@@ -169,38 +184,73 @@ class TrainerWorkoutResultsIntegrationTest extends AbstractIntegrationTest {
                         "VALUES (?, ?, ?, 'ACTIVE', NOW(), NOW())",
                 UUID.randomUUID(), secondAthleteId, trainerId);
 
+        UUID secondCopyWorkoutId = UUID.randomUUID();
+        database.update(
+                "INSERT INTO workout (id, title, description, type, status, created_by, source_workout_id, created_at, updated_at) " +
+                        "VALUES (?, 'Second assigned', '', 'ASSIGNED', 'READY', ?, ?, NOW(), NOW())",
+                secondCopyWorkoutId, trainerId, originalWorkoutId);
+
+        UUID secondCopyComplexId = UUID.randomUUID();
+        database.update(
+                "INSERT INTO complex (id, workout_id, position, workout_stage_id, complex_format_type, created_at, updated_at) " +
+                        "VALUES (?, ?, 1, 1, 'AMRAP', NOW(), NOW())",
+                secondCopyComplexId, secondCopyWorkoutId);
+
         UUID secondAthleteWorkoutId = UUID.randomUUID();
         database.update(
                 "INSERT INTO athlete_workout (id, workout_id, athlete_id, status, started_at, completed_at, created_at, updated_at) " +
                         "VALUES (?, ?, ?, 'DONE', NOW(), NOW(), NOW(), NOW())",
-                secondAthleteWorkoutId, workoutId, secondAthleteId);
+                secondAthleteWorkoutId, secondCopyWorkoutId, secondAthleteId);
 
-        mvc.perform(get(ENDPOINT + "/" + workoutId + "/complexes/" + complexId + "/results")
+        mvc.perform(get(ENDPOINT + "/" + originalWorkoutId + "/complexes/" + originalComplexId + "/results")
                         .contextPath("/api")
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + trainerToken))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.athletes[?(@.athleteId=='" + secondAthleteId + "')].status").value("NO_RESULT"));
+                .andExpect(jsonPath("$.athletes[?(@.athleteId=='" + secondAthleteId + "')].status")
+                        .value("NO_RESULT"));
     }
 
     @Test
     void getAthleteResults_shouldReturnNotApplicable_forFreeFormat() throws Exception {
-        UUID freeComplexId = UUID.randomUUID();
+        UUID freeOriginalComplexId = UUID.randomUUID();
         database.update(
                 "INSERT INTO complex (id, workout_id, position, workout_stage_id, complex_format_type, created_at, updated_at) " +
                         "VALUES (?, ?, 2, 1, 'FREE', NOW(), NOW())",
-                freeComplexId, workoutId);
+                freeOriginalComplexId, originalWorkoutId);
 
-        mvc.perform(get(ENDPOINT + "/" + workoutId + "/athletes/" + athleteId + "/results")
+        UUID freeCopyComplexId = UUID.randomUUID();
+        database.update(
+                "INSERT INTO complex (id, workout_id, position, workout_stage_id, complex_format_type, created_at, updated_at) " +
+                        "VALUES (?, ?, 2, 1, 'FREE', NOW(), NOW())",
+                freeCopyComplexId, copyWorkoutId);
+
+        mvc.perform(get(ENDPOINT + "/" + originalWorkoutId + "/athletes/" + athleteId + "/results")
                         .contextPath("/api")
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + trainerToken))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.stages[?(@.complexId=='" + freeComplexId + "')].status").value("NOT_APPLICABLE"));
+                .andExpect(jsonPath("$.stages[?(@.complexId=='" + freeCopyComplexId + "')].status")
+                        .value("NOT_APPLICABLE"));
+    }
+
+    @Test
+    void getAthleteResults_shouldReturn404_whenWorkoutNotAssigned() throws Exception {
+        UUID unassignedAthleteId = createAccount(UserRole.ATHLETE);
+        database.update(
+                "INSERT INTO trainer_subscription (id, athlete_id, trainer_id, status, created_at, updated_at) " +
+                        "VALUES (?, ?, ?, 'ACTIVE', NOW(), NOW())",
+                UUID.randomUUID(), unassignedAthleteId, trainerId);
+
+        mvc.perform(get(ENDPOINT + "/" + originalWorkoutId + "/athletes/" + unassignedAthleteId + "/results")
+                        .contextPath("/api")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + trainerToken))
+                .andExpect(status().isNotFound());
     }
 
     private UUID createAccount(UserRole role) {
         UUID id = UUID.randomUUID();
         database.update(
-                "INSERT INTO user_account(id, email, password_hash, enabled, active_role) VALUES (?, ?, 'test-only', true, cast(? as user_role))",
+                "INSERT INTO user_account(id, email, password_hash, enabled, active_role) " +
+                        "VALUES (?, ?, 'test-only', true, cast(? as user_role))",
                 id, id + "@example.com", role.name());
         database.update(
                 "INSERT INTO user_roles(user_id, role) VALUES (?, cast(? as user_role))",

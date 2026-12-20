@@ -1,2 +1,0 @@
-ALTER TABLE workout_complex_result
-ADD COLUMN elapsed_seconds INTEGER;
