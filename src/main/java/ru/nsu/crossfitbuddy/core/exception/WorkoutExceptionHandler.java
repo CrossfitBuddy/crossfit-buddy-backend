@@ -15,6 +15,7 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
 import ru.nsu.crossfitbuddy.core.controller.WorkoutController;
+import ru.nsu.crossfitbuddy.core.controller.WorkoutResultController;
 import ru.nsu.crossfitbuddy.core.dto.response.ErrorResponse;
 import ru.nsu.crossfitbuddy.core.dto.workout.WorkoutErrorResponse;
 import ru.nsu.crossfitbuddy.core.dto.workout.WorkoutFieldError;
@@ -24,7 +25,7 @@ import java.time.Instant;
 import java.util.Comparator;
 import java.util.List;
 
-@RestControllerAdvice(assignableTypes = WorkoutController.class)
+@RestControllerAdvice(assignableTypes = {WorkoutController.class, WorkoutResultController.class})
 @Order(Ordered.HIGHEST_PRECEDENCE)
 public class WorkoutExceptionHandler {
     @ExceptionHandler(HttpMediaTypeNotSupportedException.class)
