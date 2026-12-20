@@ -15,6 +15,9 @@ public record WorkoutComplexResultResponse(
         Integer completedRounds,
         Integer additionalReps,
 
+        // FOR_TIME
+        Integer elapsedSeconds,
+
         // EMOM
         Integer completedMinutes,
 

@@ -1,5 +1,6 @@
 package ru.nsu.crossfitbuddy.integration;
 
+import static org.hamcrest.Matchers.hasSize;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -118,12 +119,13 @@ class TrainerWorkoutResultsIntegrationTest extends AbstractIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.workoutId").value(originalWorkoutId.toString()))
                 .andExpect(jsonPath("$.athleteId").value(athleteId.toString()))
-                .andExpect(jsonPath("$.stages[0].complexId").value(copyComplexId.toString()))
+                .andExpect(jsonPath("$.stages[0].complexId").value(originalComplexId.toString()))
                 .andExpect(jsonPath("$.stages[0].status").value("COMPLETED"))
                 .andExpect(jsonPath("$.stages[0].format").value("AMRAP"))
                 .andExpect(jsonPath("$.stages[0].result.completedRounds").value(5))
                 .andExpect(jsonPath("$.stages[0].result.additionalReps").value(2))
-                .andExpect(jsonPath("$.stages[0].result.performedAsPrescribed").value(true));
+                .andExpect(jsonPath("$.stages[0].result.performedAsPrescribed").value(true))
+                .andExpect(jsonPath("$.stages[0].result.elapsedSeconds").value(300));
     }
 
     @Test
@@ -137,7 +139,8 @@ class TrainerWorkoutResultsIntegrationTest extends AbstractIntegrationTest {
                 .andExpect(jsonPath("$.athletes[0].athleteId").value(athleteId.toString()))
                 .andExpect(jsonPath("$.athletes[0].status").value("COMPLETED"))
                 .andExpect(jsonPath("$.athletes[0].result.completedRounds").value(5))
-                .andExpect(jsonPath("$.athletes[0].result.additionalReps").value(2));
+                .andExpect(jsonPath("$.athletes[0].result.additionalReps").value(2))
+                .andExpect(jsonPath("$.athletes[0].result.elapsedSeconds").value(300));
     }
 
     @Test
@@ -228,7 +231,7 @@ class TrainerWorkoutResultsIntegrationTest extends AbstractIntegrationTest {
                         .contextPath("/api")
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + trainerToken))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.stages[?(@.complexId=='" + freeCopyComplexId + "')].status")
+                .andExpect(jsonPath("$.stages[?(@.complexId=='" + freeOriginalComplexId + "')].status")
                         .value("NOT_APPLICABLE"));
     }
 
@@ -244,6 +247,18 @@ class TrainerWorkoutResultsIntegrationTest extends AbstractIntegrationTest {
                         .contextPath("/api")
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + trainerToken))
                 .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void getComplexResults_shouldExcludeAthletesWithInactiveSubscription() throws Exception {
+        database.update("UPDATE trainer_subscription SET status = 'CANCELLED' WHERE athlete_id = ? AND trainer_id = ?",
+                athleteId, trainerId);
+
+        mvc.perform(get(ENDPOINT + "/" + originalWorkoutId + "/complexes/" + originalComplexId + "/results")
+                        .contextPath("/api")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + trainerToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.athletes", hasSize(0)));
     }
 
     private UUID createAccount(UserRole role) {

@@ -13,6 +13,8 @@ import ru.nsu.crossfitbuddy.core.entity.AthleteWorkout;
 import ru.nsu.crossfitbuddy.core.entity.Complex;
 import ru.nsu.crossfitbuddy.core.entity.ComplexFormatType;
 import ru.nsu.crossfitbuddy.core.entity.SubscriptionStatus;
+import ru.nsu.crossfitbuddy.core.entity.TrainerSubscription;
+import ru.nsu.crossfitbuddy.core.entity.UserAccount;
 import ru.nsu.crossfitbuddy.core.entity.UserProfile;
 import ru.nsu.crossfitbuddy.core.entity.Workout;
 import ru.nsu.crossfitbuddy.core.entity.WorkoutComplexResult;
@@ -26,6 +28,7 @@ import ru.nsu.crossfitbuddy.core.repository.WorkoutResultRepository;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
@@ -65,7 +68,10 @@ public class TrainerWorkoutResultsService {
 
         WorkoutResult result = workoutResultRepository.findByAthleteWorkout_Id(athleteWorkout.getId()).orElse(null);
 
-        List<Complex> complexes = athleteWorkout.getWorkout().getComplexes();
+        List<Complex> copyComplexes = athleteWorkout.getWorkout().getComplexes();
+
+        Map<Integer, UUID> positionToOriginalComplexId = workout.getComplexes().stream()
+                .collect(Collectors.toMap(Complex::getPosition, Complex::getId));
 
         Map<UUID, WorkoutComplexResult> resultMap = result != null
                 ? result.getComplexResults().stream()
@@ -74,15 +80,19 @@ public class TrainerWorkoutResultsService {
                         cr -> cr))
                 : Map.of();
 
-        List<TrainerStageResultDto> stages = complexes.stream().map(complex -> {
-            WorkoutComplexResult complexResult = resultMap.get(complex.getId());
-            String status = determineStatus(complex, complexResult);
-            WorkoutComplexResultResponse responseDto = complexResult != null ? mapToResponse(complexResult) : null;
+
+
+        List<TrainerStageResultDto> stages = copyComplexes.stream().map(copyComplex -> {
+            WorkoutComplexResult complexResult = resultMap.get(copyComplex.getId());
+            String status = determineStatus(copyComplex, complexResult);
+            UUID originalComplexId = positionToOriginalComplexId.get(copyComplex.getPosition());
+            WorkoutComplexResultResponse responseDto = complexResult != null
+                    ? mapToResponse(complexResult, originalComplexId != null ? originalComplexId : copyComplex.getId()) : null;
 
             return new TrainerStageResultDto(
-                    complex.getId(),
-                    complex.getWorkoutStage().getName(),
-                    complex.getComplexFormat().getType().name(),
+                    originalComplexId != null ? originalComplexId : copyComplex.getId(),
+                    copyComplex.getWorkoutStage().getName(),
+                    copyComplex.getComplexFormat().getType().name(),
                     status,
                     responseDto
             );
@@ -116,6 +126,13 @@ public class TrainerWorkoutResultsService {
                     originalComplex.getComplexFormat().getType().name(), List.of());
         }
 
+        Set<UUID> activeAthleteIds = subscriptionRepository
+                .findAllByTrainer_IdAndStatus(trainerId, SubscriptionStatus.ACTIVE)
+                .stream()
+                .map(TrainerSubscription::getAthlete)
+                .map(UserAccount::getId)
+                .collect(Collectors.toSet());
+
         List<TrainerAthleteResultDto> athletesResults = copies.stream()
                 .flatMap(copy -> {
                     Complex copyComplex = copy.getComplexes().stream()
@@ -129,6 +146,7 @@ public class TrainerWorkoutResultsService {
 
                     return athleteWorkoutRepository
                             .findAllByWorkout_Id(copy.getId()).stream()
+                            .filter(aw -> activeAthleteIds.contains(aw.getAthlete().getId()))
                             .map(aw -> {
                                 WorkoutResult result = workoutResultRepository
                                         .findByAthleteWorkout_Id(aw.getId()).orElse(null);
@@ -143,7 +161,7 @@ public class TrainerWorkoutResultsService {
 
                                 String status = determineStatus(copyComplex, complexResult);
                                 WorkoutComplexResultResponse responseDto = complexResult != null
-                                        ? mapToResponse(complexResult) : null;
+                                        ? mapToResponse(complexResult, complexId) : null;
 
                                 String athleteName = userProfileRepository
                                         .findById(aw.getAthlete().getId())
@@ -176,14 +194,15 @@ public class TrainerWorkoutResultsService {
         return "NO_RESULT";
     }
 
-    private WorkoutComplexResultResponse mapToResponse(WorkoutComplexResult result) {
+    private WorkoutComplexResultResponse mapToResponse(WorkoutComplexResult result, UUID originalComplexId) {
         return new WorkoutComplexResultResponse(
                 result.getComplexExecution().getId(),
-                result.getComplexExecution().getComplex().getId(),
+                originalComplexId,
                 result.getComplexExecution().getPosition(),
                 result.getPerformedAsPrescribed(),
                 result.getCompletedRounds(),
                 result.getAdditionalReps(),
+                result.getComplexExecution().getDurationSeconds(),
                 result.getCompletedMinutes(),
                 result.getTotalReps()
         );
