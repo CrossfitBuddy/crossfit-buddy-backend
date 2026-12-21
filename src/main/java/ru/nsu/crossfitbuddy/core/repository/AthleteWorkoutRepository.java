@@ -23,4 +23,12 @@ public interface AthleteWorkoutRepository extends JpaRepository<AthleteWorkout, 
             UUID athleteId,
             Collection<UUID> workoutIds
     );
+
+    List<AthleteWorkout> findAllByWorkout_IdAndAthlete_IdIn(UUID workoutId, List<UUID> athleteIds);
+
+    List<AthleteWorkout> findAllByWorkout_SourceWorkout_IdAndAthlete_Id(UUID sourceWorkoutId, UUID athleteId);
+
+    List<AthleteWorkout> findAllByWorkout_SourceWorkout_Id(UUID sourceWorkoutId);
+
+    List<AthleteWorkout> findAllByWorkout_Id(UUID workoutId);
 }
