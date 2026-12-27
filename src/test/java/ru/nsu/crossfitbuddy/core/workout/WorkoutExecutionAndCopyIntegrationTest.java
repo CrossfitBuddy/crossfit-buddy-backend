@@ -19,6 +19,9 @@ import ru.nsu.crossfitbuddy.core.entity.ComplexRound;
 import ru.nsu.crossfitbuddy.core.entity.Exercise;
 import ru.nsu.crossfitbuddy.core.entity.ExerciseCategory;
 import ru.nsu.crossfitbuddy.core.entity.ExerciseEquipment;
+import ru.nsu.crossfitbuddy.core.entity.ExercisesMetrics;
+import ru.nsu.crossfitbuddy.core.entity.MetricValue;
+import ru.nsu.crossfitbuddy.core.entity.MetricsValueType;
 import ru.nsu.crossfitbuddy.core.entity.RoundExercise;
 import ru.nsu.crossfitbuddy.core.entity.SubscriptionStatus;
 import ru.nsu.crossfitbuddy.core.entity.TrainerSubscription;
@@ -188,6 +191,8 @@ class WorkoutExecutionAndCopyIntegrationTest extends AbstractIntegrationTest {
         var equipment = new ExerciseEquipment();
         equipment.setName("Штанга");
         equipment = equipmentRepository.saveAndFlush(equipment);
+        var repetitions = ExercisesMetrics.builder().name("Повторения").metricCode("repetitions")
+                .metricsValueType(MetricsValueType.INTEGER).unit("раз").build();
 
         var sourceExercise = new Exercise();
         sourceExercise.setName("Приседания со штангой");
@@ -195,10 +200,15 @@ class WorkoutExecutionAndCopyIntegrationTest extends AbstractIntegrationTest {
         sourceExercise.setCategory(ExerciseCategory.STRENGTH);
         sourceExercise.setCreatedBy(trainer);
         sourceExercise.setExerciseEquipments(new HashSet<>(Set.of(equipment)));
+        sourceExercise.setExercisesMetrics(new HashSet<>(Set.of(repetitions)));
         sourceExercise = exercises.saveAndFlush(sourceExercise);
 
         var subscription = subscriptions.saveAndFlush(TrainerSubscription.builder().trainer(trainer).athlete(athlete).status(SubscriptionStatus.ACTIVE).build());
         var source = assignedWorkout(trainer, sourceExercise);
+        var sourceValue = MetricValue.builder().metric(repetitions).value(10)
+                .roundExercises(source.getComplexes().getFirst().getRounds().getFirst().getExercises().getFirst())
+                .build();
+        entityManager.persist(sourceValue);
         var participant = participants.saveAndFlush(WorkoutParticipant.builder().workout(source).trainer(trainer).athlete(athlete).build());
         var sourceInstance = AthleteWorkout.newFor(source, athlete);
         sourceInstance.markInProgress(Instant.now());
@@ -207,9 +217,14 @@ class WorkoutExecutionAndCopyIntegrationTest extends AbstractIntegrationTest {
         var sourceResult = WorkoutResult.draftFor(sourceInstance);
         sourceResult.markCompleted();
         sourceResult = results.saveAndFlush(sourceResult);
+        entityManager.clear();
 
         var copyResult = mvc.perform(post(WORKOUTS_API + "/" + source.getId() + Paths.WORKOUTS_COPY).contextPath("/api").header(HttpHeaders.AUTHORIZATION, bearer(athlete))).andExpect(status().isCreated()).andReturn();
         var copiedBody = json.readTree(copyResult.getResponse().getContentAsString());
+        var copiedMetrics = copiedBody.at("/complexes/0/rounds/0/exercises/0/metricValues");
+        assertThat(copiedMetrics).hasSize(1);
+        assertThat(copiedMetrics.get(0).required("metricId").asText()).isEqualTo(repetitions.getId().toString());
+        assertThat(copiedMetrics.get(0).required("value").asDouble()).isEqualTo(10);
         var copiedId = UUID.fromString(copiedBody.path("id").asText());
         entityManager.flush();
         entityManager.clear();
@@ -238,6 +253,12 @@ class WorkoutExecutionAndCopyIntegrationTest extends AbstractIntegrationTest {
         assertThat(copiedRound.getRepeatCount()).isEqualTo(sourceRound.getRepeatCount());
         assertThat(copiedOccurrence.getId()).isNotEqualTo(sourceOccurrence.getId());
         assertThat(copiedOccurrence.getRepetitions()).isEqualTo(sourceOccurrence.getRepetitions());
+        assertThat(sourceOccurrence.getMetricValues()).extracting(MetricValue::getId).containsExactly(sourceValue.getId());
+        assertThat(copiedOccurrence.getMetricValues()).singleElement().satisfies(value -> {
+            assertThat(value.getId()).isNotEqualTo(sourceValue.getId());
+            assertThat(value.getMetric().getId()).isEqualTo(repetitions.getId());
+            assertThat(value.getValue()).isEqualTo(10);
+        });
         assertThat(copiedExercise.getId()).isNotEqualTo(sourceExercise.getId());
         assertThat(copiedExercise.getCreatedBy().getId()).isEqualTo(athlete.getId());
         assertThat(copiedExercise.getExerciseEquipments()).extracting(ExerciseEquipment::getId).containsExactly(equipment.getId());

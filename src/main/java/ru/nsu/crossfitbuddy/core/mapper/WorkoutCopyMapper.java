@@ -4,6 +4,7 @@ import org.springframework.stereotype.Component;
 import ru.nsu.crossfitbuddy.core.entity.Complex;
 import ru.nsu.crossfitbuddy.core.entity.ComplexRound;
 import ru.nsu.crossfitbuddy.core.entity.Exercise;
+import ru.nsu.crossfitbuddy.core.entity.MetricValue;
 import ru.nsu.crossfitbuddy.core.entity.RoundExercise;
 import ru.nsu.crossfitbuddy.core.entity.Workout;
 import ru.nsu.crossfitbuddy.core.entity.WorkoutMaterial;
@@ -73,11 +74,19 @@ public class WorkoutCopyMapper {
 
   private RoundExercise copyExercise(RoundExercise source,
       Function<Exercise, Exercise> exerciseResolver) {
-    return RoundExercise.builder()
+    var copy = RoundExercise.builder()
         .exercise(exerciseResolver.apply(source.getExercise()))
         .position(source.getPosition())
         .repetitions(source.getRepetitions())
         .notes(source.getNotes())
         .build();
+    for (var value : source.getMetricValues()) {
+      copy.getMetricValues().add(MetricValue.builder()
+          .roundExercises(copy)
+          .metric(value.getMetric())
+          .value(value.getValue())
+          .build());
+    }
+    return copy;
   }
 }

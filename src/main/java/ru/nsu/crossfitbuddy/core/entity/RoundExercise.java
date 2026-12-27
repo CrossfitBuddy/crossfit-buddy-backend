@@ -1,5 +1,6 @@
 package ru.nsu.crossfitbuddy.core.entity;
 
+import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;
@@ -17,7 +18,7 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
-import java.math.BigDecimal;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
@@ -44,8 +45,9 @@ public class RoundExercise {
     @OneToMany(mappedBy = "roundExercises", orphanRemoval = true) 
     private List<EquipmentValue> equipmentValues;
 
-    @OneToMany(mappedBy = "roundExercises", orphanRemoval = true) 
-    private List<MetricValue> metricValues;
+    @Builder.Default
+    @OneToMany(mappedBy = "roundExercises", cascade = CascadeType.PERSIST, orphanRemoval = true)
+    private List<MetricValue> metricValues = new ArrayList<>();
 
     @Positive
     @Column(nullable = false)
