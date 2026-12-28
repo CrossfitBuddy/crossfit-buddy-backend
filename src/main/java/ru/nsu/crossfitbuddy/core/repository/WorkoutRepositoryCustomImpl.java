@@ -94,7 +94,7 @@ public class WorkoutRepositoryCustomImpl implements WorkoutRepositoryCustom {
     ) {
         return cb.and(
             buildAccessPredicate(cb, query, root, userId, role, filter.sources()),
-            buildFilterPredicate(cb, root, filter)
+            buildFilterPredicate(cb, query, root, userId, filter)
         );
     }
 
@@ -205,35 +205,68 @@ public class WorkoutRepositoryCustomImpl implements WorkoutRepositoryCustom {
     }
 
     private Predicate buildFilterPredicate(
-        CriteriaBuilder cb,
-        Root<Workout> root,
-        WorkoutFilter filter
+            CriteriaBuilder cb,
+            CriteriaQuery<?> query,
+            Root<Workout> root,
+            UUID userId,
+            WorkoutFilter filter
     ) {
         List<Predicate> predicates = new ArrayList<>();
 
         if (!filter.statuses().isEmpty()) {
-            predicates.add(root.get("status").in(filter.statuses()));
+            var workoutStatuses = EnumSet.copyOf(filter.statuses());
+            var executionStatuses = EnumSet.noneOf(AthleteWorkoutStatus.class);
+
+            if (workoutStatuses.remove(WorkoutStatus.COMPLETED)) {
+                executionStatuses.add(AthleteWorkoutStatus.DONE);
+            }
+            if (workoutStatuses.remove(WorkoutStatus.IN_PROGRESS)) {
+                executionStatuses.add(AthleteWorkoutStatus.IN_PROGRESS);
+            }
+
+            List<Predicate> statusPredicates = new ArrayList<>();
+
+            if (!workoutStatuses.isEmpty()) {
+                statusPredicates.add(
+                        root.<WorkoutStatus>get("status").in(workoutStatuses)
+                );
+            }
+
+            if (!executionStatuses.isEmpty()) {
+                var execution = query.subquery(Integer.class);
+                var athleteWorkout = execution.from(AthleteWorkout.class);
+
+                execution.select(cb.literal(1)).where(
+                        cb.equal(athleteWorkout.get("workout"), root),
+                        cb.equal(athleteWorkout.get("athlete").get("id"), userId),
+                        athleteWorkout.<AthleteWorkoutStatus>get("status").in(executionStatuses)
+                );
+
+                statusPredicates.add(cb.exists(execution));
+            }
+
+            predicates.add(cb.or(statusPredicates.toArray(Predicate[]::new)));
         }
 
         if (filter.dateFrom() != null) {
             predicates.add(cb.greaterThanOrEqualTo(
-                root.get("datetime"),
-                filter.dateFrom()
+                    root.get("datetime"),
+                    filter.dateFrom()
             ));
         }
 
         if (filter.dateToExclusive() != null) {
             predicates.add(cb.lessThan(
-                root.get("datetime"),
-                filter.dateToExclusive()
+                    root.get("datetime"),
+                    filter.dateToExclusive()
             ));
         }
 
         for (String pattern : filter.titlePatterns()) {
             predicates.add(cb.like(
-                cb.lower(root.get("title")),
-                pattern.toLowerCase(Locale.ROOT),
-                '!'
+                    cb.lower(root.get("title")),
+                    pattern.toLowerCase(Locale.ROOT),
+                    '!'
             ));
         }
 
