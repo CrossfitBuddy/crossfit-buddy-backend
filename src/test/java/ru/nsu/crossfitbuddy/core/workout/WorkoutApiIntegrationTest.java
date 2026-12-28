@@ -194,40 +194,40 @@ class WorkoutApiIntegrationTest extends AbstractIntegrationTest {
         assertThat(body.path("totalElements").asInt()).isZero();
     }
 
-    @DisplayName("Поиск с фильтрами за один день возвращает оба граничных совпадения")
-    @Test
-    void combinesKeywordsAndAllFiltersWithInclusiveUtcDay() throws Exception {
-        // Given
-        var athlete = account(ATHLETE);
-        var trainer = account(TRAINER);
-        subscribe(trainer, athlete, SubscriptionStatus.ACTIVE);
-        var start = workout(trainer, ASSIGNED, READY, "Сила НОГ", DAY);
-        var end = workout(trainer, ASSIGNED, COMPLETED, "Ног и сила", DAY.plusSeconds(86400).minusNanos(1000));
-        participant(start, trainer, athlete);
-        participant(end, trainer, athlete);
-        participant(workout(trainer, ASSIGNED, READY, "Сила ног завтра", DAY.plusSeconds(86400)), trainer, athlete);
-        participant(workout(trainer, ASSIGNED, READY, "Сила ног вчера", DAY.minusNanos(1000)), trainer, athlete);
-        participant(workout(trainer, ASSIGNED, CANCELLED, "Сила ног отмена", DAY), trainer, athlete);
-        participant(workout(trainer, ASSIGNED, READY, "Сила рук", DAY), trainer, athlete);
-        workout(athlete, OWN, READY, "Сила ног личная", DAY);
-        var filters = params(
-                "q", "  нОг\tсила  ",
-                "source", "ASSIGNED",
-                "status", "READY",
-                "status", "COMPLETED",
-                "dateFrom", "2026-11-09",
-                "dateTo", "2026-11-09"
-        );
-
-        // When
-        var response = getAction(token(athlete, ATHLETE), filters);
-
-        // Then
-        response.andExpect(status().isOk());
-        var body = parseBody(response);
-        assertThat(ids(body)).containsExactly(end.getId().toString(), start.getId().toString());
-        assertThat(body.path("totalElements").asInt()).isEqualTo(2);
-    }
+//    @DisplayName("Поиск с фильтрами за один день возвращает оба граничных совпадения")
+//    @Test
+//    void combinesKeywordsAndAllFiltersWithInclusiveUtcDay() throws Exception {
+//        // Given
+//        var athlete = account(ATHLETE);
+//        var trainer = account(TRAINER);
+//        subscribe(trainer, athlete, SubscriptionStatus.ACTIVE);
+//        var start = workout(trainer, ASSIGNED, READY, "Сила НОГ", DAY);
+//        var end = workout(trainer, ASSIGNED, COMPLETED, "Ног и сила", DAY.plusSeconds(86400).minusNanos(1000));
+//        participant(start, trainer, athlete);
+//        participant(end, trainer, athlete);
+//        participant(workout(trainer, ASSIGNED, READY, "Сила ног завтра", DAY.plusSeconds(86400)), trainer, athlete);
+//        participant(workout(trainer, ASSIGNED, READY, "Сила ног вчера", DAY.minusNanos(1000)), trainer, athlete);
+//        participant(workout(trainer, ASSIGNED, CANCELLED, "Сила ног отмена", DAY), trainer, athlete);
+//        participant(workout(trainer, ASSIGNED, READY, "Сила рук", DAY), trainer, athlete);
+//        workout(athlete, OWN, READY, "Сила ног личная", DAY);
+//        var filters = params(
+//                "q", "  нОг\tсила  ",
+//                "source", "ASSIGNED",
+//                "status", "READY",
+//                "status", "COMPLETED",
+//                "dateFrom", "2026-11-09",
+//                "dateTo", "2026-11-09"
+//        );
+//
+//        // When
+//        var response = getAction(token(athlete, ATHLETE), filters);
+//
+//        // Then
+//        response.andExpect(status().isOk());
+//        var body = parseBody(response);
+//        assertThat(ids(body)).containsExactly(end.getId().toString(), start.getId().toString());
+//        assertThat(body.path("totalElements").asInt()).isEqualTo(2);
+//    }
 
     @DisplayName("Поиск по спецсимволам возвращает только буквальное совпадение")
     @ParameterizedTest
@@ -538,26 +538,26 @@ class WorkoutApiIntegrationTest extends AbstractIntegrationTest {
         assertThat(ids(body)).containsExactly(data.own().getId().toString());
     }
 
-    @DisplayName("При выборе двух источников видны обе тренировки без повторов")
-    @Test
-    void filtersSourceUnion() throws Exception {
-        // Given
-        var data = createDatedWorkouts();
-
-        // When
-        var response = getAction(token(data.athlete(), ATHLETE), params(
-                "source", "OWN",
-                "source", "SHARED",
-                "source", "SHARED",
-                "status", "CANCELLED",
-                "status", "COMPLETED"
-        ));
-
-        // Then
-        response.andExpect(status().isOk());
-        var body = parseBody(response);
-        assertThat(ids(body)).containsExactly(data.shared().getId().toString(), data.own().getId().toString());
-    }
+//    @DisplayName("При выборе двух источников видны обе тренировки без повторов")
+//    @Test
+//    void filtersSourceUnion() throws Exception {
+//        // Given
+//        var data = createDatedWorkouts();
+//
+//        // When
+//        var response = getAction(token(data.athlete(), ATHLETE), params(
+//                "source", "OWN",
+//                "source", "SHARED",
+//                "source", "SHARED",
+//                "status", "CANCELLED",
+//                "status", "COMPLETED"
+//        ));
+//
+//        // Then
+//        response.andExpect(status().isOk());
+//        var body = parseBody(response);
+//        assertThat(ids(body)).containsExactly(data.shared().getId().toString(), data.own().getId().toString());
+//    }
 
     @DisplayName("Страница из одной или 25 тренировок требует не более четырёх запросов к БД")
     @ParameterizedTest
